@@ -322,6 +322,10 @@ if has id tv_ref_ai_response; then note "PASS     the reflection has a coach ins
 # --- Rank, Plan
 tap id nav_progress; sleep 1; shot 11_rank; alive "open Rank" rank
 note "RANK     $(text_of tv_rank_title) · $(text_of tv_xp_current) XP · $(text_of tv_xp_next)"
+for i in 1 2 3 4; do has text "Sign in with Google" && break; adb shell input swipe 500 1800 500 500 300; sleep 1; done
+shot 12_rank_sync
+has text "Sign in with Google" && note "PASS     the sync card offers Google sign-in" || note "FAIL     no sync card on Rank"
+tap text "Sign in with Google" && { sleep 6; shot 12b_sign_in; alive "tap Google sign-in" signin; adb shell input keyevent KEYCODE_BACK; sleep 2; }
 tap id nav_today; sleep 1
 adb shell input swipe 500 1800 500 500 300; sleep 1; shot 12_today_lower
 tap id card_plan_link && { shot 13_plan; alive "open Plan" plan; adb shell input keyevent KEYCODE_BACK; sleep 1; }
