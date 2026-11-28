@@ -1,0 +1,4 @@
+11-28 11:57:13.155 11542 11564 I TestRunner: started: todayPlanWidgetInflatesWhenAllDone(com.forge.app.DeviceTest)
+11-28 11:57:13.166 11542 11542 D CompatibilityChangeReporter: Compat change id reported: 210923482; UID 10192; state: ENABLED
+11-28 11:57:13.178   877   877 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+11-28 11:57:13.184 11542 11564 I TestRunner: finished: todayPlanWidgetInflatesWhenAllDone(com.forge.app.DeviceTest)

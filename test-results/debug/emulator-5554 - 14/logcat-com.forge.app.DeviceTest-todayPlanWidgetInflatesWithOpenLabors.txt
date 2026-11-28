@@ -1,0 +1,2 @@
+11-28 11:57:13.278 11542 11564 I TestRunner: started: todayPlanWidgetInflatesWithOpenLabors(com.forge.app.DeviceTest)
+11-28 11:57:13.304 11542 11564 I TestRunner: finished: todayPlanWidgetInflatesWithOpenLabors(com.forge.app.DeviceTest)

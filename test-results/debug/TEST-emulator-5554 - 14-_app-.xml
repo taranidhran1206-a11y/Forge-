@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.forge.app.DeviceTest" tests="15" failures="0" errors="0" skipped="0" time="8.163" timestamp="2026-11-28T11:57:21" hostname="localhost">
+  <properties>
+    <property name="device" value="emulator-5554 - 14" />
+    <property name="flavor" value="" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="todayPlanWidgetInflatesWhenAllDone" classname="com.forge.app.DeviceTest" time="0.009" />
+  <testcase name="rankWidgetInflates" classname="com.forge.app.DeviceTest" time="0.0" />
+  <testcase name="streakWidgetInflates" classname="com.forge.app.DeviceTest" time="0.001" />
+  <testcase name="todayPlanWidgetInflatesWhenEmpty" classname="com.forge.app.DeviceTest" time="0.015" />
+  <testcase name="widgetTapTicksAndUnticksALabor" classname="com.forge.app.DeviceTest" time="0.03" />
+  <testcase name="todayPlanWidgetInflatesWithOpenLabors" classname="com.forge.app.DeviceTest" time="0.03" />
+  <testcase name="yesterdaysLaborsCarryIntoToday" classname="com.forge.app.DeviceTest" time="0.082" />
+  <testcase name="gymLogFromVersionOneSurvives" classname="com.forge.app.MigrationTest" time="0.053" />
+  <testcase name="alarmSchedulesWithTheSystem" classname="com.forge.app.MigrationTest" time="0.024" />
+  <testcase name="roundTrip" classname="com.forge.app.SyncTest" time="6.214" />
+  <testcase name="dailyLaborXpIsCapped" classname="com.forge.app.XpAndWidgetTest" time="0.23" />
+  <testcase name="ranksArePacedForMonths" classname="com.forge.app.XpAndWidgetTest" time="0.003" />
+  <testcase name="widgetDataFollowsDatabaseWithoutAnyScreen" classname="com.forge.app.XpAndWidgetTest" time="0.534" />
+  <testcase name="onlyLaborsAndReflectionsCount" classname="com.forge.app.XpAndWidgetTest" time="0.0" />
+  <testcase name="retickingCannotFarmXp" classname="com.forge.app.XpAndWidgetTest" time="0.05" />
+</testsuite>

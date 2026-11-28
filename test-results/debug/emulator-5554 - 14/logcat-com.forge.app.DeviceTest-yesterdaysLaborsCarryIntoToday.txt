@@ -1,0 +1,5 @@
+11-28 11:57:13.305 11542 11564 I TestRunner: started: yesterdaysLaborsCarryIntoToday(com.forge.app.DeviceTest)
+11-28 11:57:13.332  1680  1874 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+11-28 11:57:13.332  1680  1874 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+11-28 11:57:13.343   877   947 D EGL_emulation: app_time_stats: avg=670.44ms min=25.85ms max=2281.35ms count=4
+11-28 11:57:13.383 11542 11564 I TestRunner: finished: yesterdaysLaborsCarryIntoToday(com.forge.app.DeviceTest)
