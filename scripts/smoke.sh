@@ -145,9 +145,13 @@ tap id chip_nudge_1; sleep 1
 stop_up() { adb shell dumpsys window windows 2>/dev/null | grep -q ForgeNudgeStop; }
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb shell input swipe 500 1500 500 1000 300; sleep 1
-tap id chip_style_firm; sleep 1
+tap id chip_stop_test; sleep 1
+note "STOP     hint='$(text_of tv_stop_hint)'"
+tap id btn_goals; sleep 1
+adb shell input text "Run%sa%s10K"; adb shell input keyevent KEYCODE_ENTER; adb shell input text "Pass%smy%sfinals"; sleep 1
+tap text "Save" || tap text "SAVE"; sleep 1
+if [ "$(text_of btn_goals)" = "Your goals · 2" ]; then note "PASS     two goals saved"; else note "FAIL     goals: '$(text_of btn_goals)'"; fi
 shot 18a_nudge_settings
-note "STYLE    hint='$(text_of tv_style_hint)'"
 tap id btn_preview_nudge; sleep 1
 shot 18b_nudge_pill_preview
 if adb shell dumpsys window windows 2>/dev/null | grep -q ForgeNudgePill; then note "PASS     preview: the pill slides down over the screen"; else note "FAIL     preview: no pill window"; fi
@@ -172,16 +176,17 @@ adb shell am start -a android.intent.action.SHOW_ALARMS >/dev/null 2>&1 || adb s
 sleep 75
 adb shell dumpsys notification --noredact > "$OUT/notifications_distraction.txt" 2>/dev/null
 adb logcat -d -s ForgeDistraction > "$OUT/distraction_log.txt"
-grep -E "nudge" "$OUT/distraction_log.txt" | tail -4 | cut -c1-200 >> "$REPORT"
+grep -E "nudge" "$OUT/distraction_log.txt" | tail -4 | cut -c1-240 >> "$REPORT"
 if grep -q "nudge pill shown for" "$OUT/distraction_log.txt"; then note "PASS     after a minute in a distracting app, the pill slid down over it"; else note "FAIL     no pill after 75 s in the distracting app"; fi
 if grep -q "|$PKG|2100|" "$OUT/notifications_distraction.txt"; then note "PASS     distraction watch is running"; else note "FAIL     distraction watch notification missing"; fi
 sleep 60
 shot 18_distraction_nudge
 adb logcat -d -s ForgeDistraction > "$OUT/distraction_log.txt"
+grep -E "nudge (pill|stop) shown" "$OUT/distraction_log.txt" | cut -c1-240 >> "$REPORT"
 if stop_up && grep -q "nudge stop shown for" "$OUT/distraction_log.txt"; then
-  note "PASS     still on it a minute later: the stop screen covers the app"
+  note "PASS     past the stop-screen time in the app today: the stop screen covers it"
 else
-  note "FAIL     no stop screen after the second minute"; tail -8 "$OUT/distraction_log.txt" | cut -c1-200 >> "$REPORT"
+  note "FAIL     no stop screen once the app passed its stop-screen time"; tail -8 "$OUT/distraction_log.txt" | cut -c1-200 >> "$REPORT"
 fi
 # Another app's overlay isn't always in the UI dump, so fall back to where Leave sat in the preview
 tap id btn_stop_leave || { [ -n "${LEAVE_XY:-}" ] && adb shell input tap $LEAVE_XY; }

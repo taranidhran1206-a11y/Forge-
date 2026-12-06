@@ -42,6 +42,8 @@ object NudgeOverlay {
     data class Info(
         val pkg: String,
         val label: String,
+        /** The big line: changes every nudge ("Still where you wanna be?", "Scroll or build?" …). */
+        val headline: String,
         /** Time in this app today. */
         val appSeconds: Int,
         /** Time on the phone today, all apps; 0 if unknown. */
@@ -111,11 +113,11 @@ object NudgeOverlay {
             setImageDrawable(icon(context, info.pkg))
             clipToOutline = true
         }
-        view.findViewById<TextView>(R.id.tv_pill_title).text = "${info.label} is taking over"
+        view.findViewById<TextView>(R.id.tv_pill_title).text = info.headline
         view.findViewById<TextView>(R.id.tv_pill_sub).text =
-            info.nextUp?.let { "Next up: $it" } ?: "Today, in ${info.label}"
+            info.nextUp?.let { "Next up: $it" } ?: "Today, on ${info.label}"
         view.findViewById<TextView>(R.id.tv_pill_time).text = Distraction.minutesText(info.appSeconds)
-        view.contentDescription = "${info.label} is taking over: ${Distraction.minutesText(info.appSeconds)} today"
+        view.contentDescription = "${info.headline} ${Distraction.minutesText(info.appSeconds)} on ${info.label} today"
         view.setOnClickListener { removePill(animate = true) }
 
         val lp = WindowManager.LayoutParams(
@@ -142,7 +144,7 @@ object NudgeOverlay {
         }
         pill = view
         pillPkg = info.pkg
-        Log.i(TAG, "nudge pill shown for ${info.pkg}${if (info.preview) " (preview)" else ""}")
+        Log.i(TAG, "nudge pill shown for ${info.pkg}${if (info.preview) " (preview)" else ""}: ${info.headline}")
         buzz(context, 30)
 
         view.translationY = -dp(context, 96).toFloat()
@@ -185,11 +187,11 @@ object NudgeOverlay {
             clipToOutline = true
         }
         root.findViewById<ImageView>(R.id.iv_stop_coach).clipToOutline = true
-        root.findViewById<TextView>(R.id.tv_stop_title).text = "${info.label} is taking over"
+        root.findViewById<TextView>(R.id.tv_stop_title).text = info.headline
         root.findViewById<TextView>(R.id.tv_stop_time).text = Distraction.minutesText(info.appSeconds)
         root.findViewById<TextView>(R.id.tv_stop_sub).text =
-            if (info.screenSeconds > 0) "of ${Distraction.minutesText(info.screenSeconds)} on your phone today"
-            else "in ${info.label} today"
+            if (info.screenSeconds > 0) "on ${info.label} today, out of ${Distraction.minutesText(info.screenSeconds)} on your phone"
+            else "on ${info.label} today"
         root.findViewById<TextView>(R.id.tv_stop_line).text = info.line
         val next = root.findViewById<TextView>(R.id.tv_stop_next)
         if (info.nextUp != null) next.text = "Next up: ${info.nextUp}" else next.visibility = View.GONE
@@ -258,7 +260,7 @@ object NudgeOverlay {
         stop = root
         stopPkg = info.pkg
         stopShowing = true
-        Log.i(TAG, "nudge stop shown for ${info.pkg}${if (info.preview) " (preview)" else ""}")
+        Log.i(TAG, "nudge stop shown for ${info.pkg}${if (info.preview) " (preview)" else ""}: ${info.headline} / ${info.line}")
         buzz(context, 60)
 
         // One entrance: the screen fades in and the column rises a little

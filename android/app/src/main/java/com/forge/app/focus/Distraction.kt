@@ -78,19 +78,24 @@ object Distraction {
     }
 
     /**
-     * How a nudge looks once Forge may draw over other apps:
-     *  quiet  — a notification only (the old way)
-     *  gentle — the pill slides down over the app
-     *  firm   — the pill first; stay on and the stop screen comes next
-     *  strict — the stop screen every time
+     * Once one app has had this many minutes today, its nudges become the stop screen (the first one
+     * straight away). Before that they're the pill. 0 = pills only. 2 is for the emulator test.
      */
-    val STYLES = listOf("quiet", "gentle", "firm", "strict")
+    val STOP_AFTER = listOf(0, 20, 30)
 
-    fun nudgeStyle(context: Context): String =
-        prefs(context).getString("nudge_style", "firm")?.takeIf { it in STYLES } ?: "firm"
+    fun stopAfterMinutes(context: Context): Int = prefs(context).getInt("stop_after_min", 30)
 
-    fun setNudgeStyle(context: Context, style: String) {
-        if (style in STYLES) prefs(context).edit().putString("nudge_style", style).apply()
+    fun setStopAfterMinutes(context: Context, minutes: Int) {
+        prefs(context).edit().putInt("stop_after_min", minutes.coerceIn(0, 240)).apply()
+    }
+
+    /** Your goals, one per line, for Hercules to bring up in nudges. */
+    fun goals(context: Context): List<String> =
+        (prefs(context).getString("goals", "") ?: "").lines().map { it.trim() }.filter { it.isNotEmpty() }.take(5)
+
+    fun setGoals(context: Context, text: String) {
+        val clean = text.lines().map { it.trim().take(60) }.filter { it.isNotEmpty() }.take(5).joinToString("\n")
+        prefs(context).edit().putString("goals", clean).apply()
     }
 
     fun snoozedUntil(context: Context): Long = prefs(context).getLong("snoozed_until", 0L)

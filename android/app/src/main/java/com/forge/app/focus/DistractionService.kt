@@ -73,6 +73,7 @@ class DistractionService : Service() {
     private var streakSeconds = 0
     private var sinceNudgeSeconds = Int.MAX_VALUE / 2
     private var nudgesInStreak = 0
+    private var stopsInStreak = 0
     private var polls = 0
     private val pending = mutableMapOf<String, Int>()
     private var pendingNudges = 0
@@ -163,6 +164,7 @@ class DistractionService : Service() {
                 streakPkg = pkg
                 streakSeconds = 0
                 nudgesInStreak = 0
+                stopsInStreak = 0
                 sinceNudgeSeconds = Int.MAX_VALUE / 2
             }
             streakSeconds += seconds
@@ -185,48 +187,47 @@ class DistractionService : Service() {
         if (focus != null && focus.active) return // FocusService handles nudges in a session
         if (System.currentTimeMillis() < Distraction.snoozedUntil(this)) return
         val threshold = thresholdSeconds()
-        if (streakSeconds < threshold || sinceNudgeSeconds < threshold) return
+        val todaySeconds = (Distraction.today(this).secondsByApp[pkg] ?: 0) + (pending[pkg] ?: 0)
+        val overlay = NudgeOverlay.canShow(this)
+        // Once this app has had the stop-screen time today, its nudges are the stop screen:
+        // the first one straight away (even on just opening it), then at each nudge after
+        val stopAfter = Distraction.stopAfterMinutes(this) * 60
+        val stopScreen = overlay && stopAfter > 0 && todaySeconds >= stopAfter
+        val firstStop = stopScreen && stopsInStreak == 0
+        if (!firstStop && (streakSeconds < threshold || sinceNudgeSeconds < threshold)) return
 
         sinceNudgeSeconds = 0
         nudgesInStreak++
         pendingNudges++
+        if (stopScreen) stopsInStreak++
         val label = Distraction.label(this, pkg)
-        val todaySeconds = (Distraction.today(this).secondsByApp[pkg] ?: 0) + (pending[pkg] ?: 0)
         val next = nextOpenLabor()
-        val title = when (nudgesInStreak) {
-            1 -> "${Distraction.minutesText(streakSeconds)} on $label"
-            2 -> "Still on $label. ${Distraction.minutesText(streakSeconds)} now."
-            else -> "$label has had ${Distraction.minutesText(streakSeconds)}. Close it."
-        }
-        val text = buildString {
-            append("${Distraction.minutesText(todaySeconds)} on $label today.")
-            if (next != null) append(" Next up: $next.")
-        }
+        val headline = NudgeWords.headline(this, label)
+        val line = NudgeWords.line(this, label, streakSeconds, nudgesInStreak)
 
         // Drawn over the app itself when Forge may, like AppBlock's time nudge; a notification otherwise
-        val style = Distraction.nudgeStyle(this)
-        if (style != "quiet" && NudgeOverlay.canShow(this)) {
-            val stopScreen = style == "strict" || (style == "firm" && nudgesInStreak >= 2)
-            val line = when (nudgesInStreak) {
-                1 -> "${Distraction.minutesText(streakSeconds)} straight on $label."
-                2 -> "Still on $label. ${Distraction.minutesText(streakSeconds)} now."
-                else -> "$label has had ${Distraction.minutesText(streakSeconds)}. Close it."
-            }
+        if (overlay) {
             val info = NudgeOverlay.Info(
                 pkg = pkg,
                 label = label,
+                headline = headline,
                 appSeconds = todaySeconds,
                 screenSeconds = if (stopScreen) maxOf(Distraction.screenTimeSeconds(this), todaySeconds) else 0,
                 line = line,
                 nextUp = next,
                 nudgeNumber = Distraction.today(this).nudges + pendingNudges
             )
-            android.util.Log.i("ForgeDistraction", "nudge ${if (stopScreen) "stop" else "pill"} ($style) for $pkg after ${streakSeconds}s")
+            android.util.Log.i("ForgeDistraction", "nudge ${if (stopScreen) "stop" else "pill"} for $pkg after ${streakSeconds}s, ${todaySeconds}s today")
             if (stopScreen) NudgeOverlay.showStop(this, info) else NudgeOverlay.showPill(this, info)
             notifications.cancel(NOTIF_NUDGE)
             return
         }
-        android.util.Log.i("ForgeDistraction", "nudge notification ($style) for $pkg after ${streakSeconds}s")
+        android.util.Log.i("ForgeDistraction", "nudge notification for $pkg after ${streakSeconds}s")
+        val title = "$headline · ${Distraction.minutesText(todaySeconds)}"
+        val text = buildString {
+            append(line)
+            if (next != null) append(" Next up: $next.")
+        }
 
         val nudge = NotificationCompat.Builder(this, CHANNEL_NUDGE)
             .setSmallIcon(R.drawable.ic_timer)

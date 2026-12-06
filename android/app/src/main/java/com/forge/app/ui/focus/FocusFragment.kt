@@ -381,16 +381,19 @@ class FocusFragment : Fragment() {
         binding.rowSetupNotifications.setOnClickListener { openNotificationSettings() }
         binding.rowSetupBattery.setOnClickListener { askBatteryUnrestricted() }
         binding.rowSetupOverlay.setOnClickListener { openOverlaySettings() }
+        // A 2-minute stop screen exists only in test builds, so the emulator test needn't wait half an hour
+        binding.chipStopTest.visibility = if (com.forge.app.BuildConfig.DEBUG) View.VISIBLE else View.GONE
         listOf(
-            binding.chipStyleQuiet to "quiet", binding.chipStyleGentle to "gentle",
-            binding.chipStyleFirm to "firm", binding.chipStyleStrict to "strict"
-        ).forEach { (chip, style) ->
+            binding.chipStopOff to 0, binding.chipStop20 to 20,
+            binding.chipStop30 to 30, binding.chipStopTest to 2
+        ).forEach { (chip, minutes) ->
             chip.setOnClickListener {
-                Distraction.setNudgeStyle(context, style)
-                if (style != "quiet" && !NudgeOverlay.canShow(context)) openOverlaySettings()
+                Distraction.setStopAfterMinutes(context, minutes)
+                if (minutes > 0 && !NudgeOverlay.canShow(context)) openOverlaySettings()
                 renderDistraction()
             }
         }
+        binding.btnGoals.setOnClickListener { editGoals() }
         binding.btnPreviewNudge.setOnClickListener { previewNudge() }
         binding.btnChooseApps.setOnClickListener { showAppPicker() }
         binding.tvDistractionSettings.setOnClickListener {
@@ -489,6 +492,40 @@ class FocusFragment : Fragment() {
         }
     }
 
+    /** Your goals, one per line. Hercules brings them up in nudges. */
+    private fun editGoals() {
+        val context = requireContext()
+        val input = android.widget.EditText(context).apply {
+            setText(Distraction.goals(context).joinToString("\n"))
+            hint = "One per line, like:\nPass my finals\nRun a 10K\nSave for my first car"
+            minLines = 3
+            maxLines = 6
+            setTextColor(0xFFF5F5F5.toInt())
+            setHintTextColor(0xFF757575.toInt())
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = android.widget.FrameLayout(context).apply {
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input)
+        }
+        AlertDialog.Builder(context, R.style.ForgeDialogTheme)
+            .setTitle("Your goals")
+            .setMessage("Up to five. Nudges ask if the scrolling is getting you closer to them.")
+            .setView(box)
+            .setPositiveButton("Save") { _, _ ->
+                Distraction.setGoals(context, input.text.toString())
+                renderDistraction()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+            .window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        input.requestFocus()
+        input.setSelection(input.text.length)
+    }
+
     /** Shows the pill and then the stop screen over Forge, with today's real numbers where there are any. */
     private fun previewNudge() {
         val context = requireContext()
@@ -507,9 +544,10 @@ class FocusFragment : Fragment() {
         NudgeOverlay.preview(context, NudgeOverlay.Info(
             pkg = pkg,
             label = label,
+            headline = com.forge.app.focus.NudgeWords.headline(context, label),
             appSeconds = seconds,
             screenSeconds = screen,
-            line = "$label has had ${Distraction.minutesText(seconds)}. Close it.",
+            line = com.forge.app.focus.NudgeWords.line(context, label, seconds, 1),
             nextUp = nextOpenLabor(context),
             nudgeNumber = today.nudges + 1
         ))
@@ -558,21 +596,22 @@ class FocusFragment : Fragment() {
         b.rowSetupUsage.visibility = if (enabled && !usage) View.VISIBLE else View.GONE
         b.rowSetupNotifications.visibility = if (enabled && !notify) View.VISIBLE else View.GONE
         b.rowSetupBattery.visibility = if (enabled && !battery) View.VISIBLE else View.GONE
-        val style = Distraction.nudgeStyle(context)
+        val stopAfter = Distraction.stopAfterMinutes(context)
         val overlay = NudgeOverlay.canShow(context)
-        b.rowSetupOverlay.visibility = if (enabled && style != "quiet" && !overlay) View.VISIBLE else View.GONE
+        b.rowSetupOverlay.visibility = if (enabled && !overlay) View.VISIBLE else View.GONE
         listOf(
-            b.chipStyleQuiet to "quiet", b.chipStyleGentle to "gentle",
-            b.chipStyleFirm to "firm", b.chipStyleStrict to "strict"
-        ).forEach { (chip, s) ->
-            chip.setBackgroundResource(if (s == style) R.drawable.bg_chip_on else R.drawable.bg_chip_neutral)
+            b.chipStopOff to 0, b.chipStop20 to 20,
+            b.chipStop30 to 30, b.chipStopTest to 2
+        ).forEach { (chip, minutes) ->
+            chip.setBackgroundResource(if (minutes == stopAfter) R.drawable.bg_chip_on else R.drawable.bg_chip_neutral)
         }
-        b.tvStyleHint.text = when (style) {
-            "quiet" -> "Just a notification. Nothing covers the app."
-            "gentle" -> "A pill slides down over the app for a few seconds."
-            "strict" -> "A stop screen every time. Carrying on takes a hold."
-            else -> "The pill first. Stay on, and a stop screen asks you to leave."
-        } + if (style != "quiet" && !overlay) " Needs display over other apps." else ""
+        b.tvStopHint.text = when {
+            !overlay -> "Needs display over other apps. Until then, nudges are notifications."
+            stopAfter == 0 -> "Just the pill, every time. No stop screen."
+            else -> "The pill until then. Once one app has had $stopAfter min today, it gets the stop screen."
+        }
+        val goals = Distraction.goals(context).size
+        b.btnGoals.text = if (goals == 0) "Add your goals" else "Your goals · $goals"
 
         val threshold = Distraction.thresholdMinutes(context)
         b.tvDistractionStatus.text = when {
