@@ -135,22 +135,23 @@ tap id nav_focus; sleep 1
 adb shell input swipe 500 1600 500 700 300; sleep 1
 tap id btn_distraction_toggle; sleep 3
 tap id tv_distraction_settings; sleep 1
-# Pick Settings as the distracting app through the real picker, and the shortest threshold
-tap id btn_choose_apps; sleep 2
-tap text "Clock" || tap text "Contacts"; sleep 1
-tap text "Save" || tap text "SAVE"; sleep 1
-tap id chip_nudge_1; sleep 1
+# Scroll until a control is on screen (the settings run top to bottom, so only ever scroll down)
+reveal() { for i in 1 2 3 4 5; do [ -n "$(find "$1" "$2")" ] && return 0; adb shell input swipe 500 1500 500 1100 300; sleep 1; done; return 1; }
+reveal id chip_nudge_1; tap id chip_nudge_1; sleep 1
 
 # --- Time nudge: the pill and the stop screen drawn over the distracting app
 stop_up() { adb shell dumpsys window windows 2>/dev/null | grep -q ForgeNudgeStop; }
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
-adb shell input swipe 500 1500 500 1000 300; sleep 1
-tap id chip_stop_test; sleep 1
+reveal id chip_stop_test; tap id chip_stop_test; sleep 1
 note "STOP     hint='$(text_of tv_stop_hint)'"
-tap id btn_goals; sleep 1
+reveal id btn_goals; tap id btn_goals; sleep 1
 adb shell input text "Run%sa%s10K"; adb shell input keyevent KEYCODE_ENTER; adb shell input text "Pass%smy%sfinals"; sleep 1
-tap text "Save" || tap text "SAVE"; sleep 1
+tap text "SAVE" || tap text "Save"; sleep 1
 if [ "$(text_of btn_goals)" = "Your goals · 2" ]; then note "PASS     two goals saved"; else note "FAIL     goals: '$(text_of btn_goals)'"; fi
+reveal id btn_choose_apps; tap id btn_choose_apps; sleep 2
+tap text "Clock" || tap text "Contacts"; sleep 1
+tap text "SAVE" || tap text "Save"; sleep 1
+reveal id btn_preview_nudge
 shot 18a_nudge_settings
 tap id btn_preview_nudge; sleep 1
 shot 18b_nudge_pill_preview
