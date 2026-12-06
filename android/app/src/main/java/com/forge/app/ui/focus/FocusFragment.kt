@@ -500,8 +500,10 @@ class FocusFragment : Fragment() {
         val top = today.secondsByApp.maxByOrNull { it.value }
         val pkg = top?.key ?: "com.instagram.android"
         val label = if (top != null) Distraction.label(context, pkg) else "Instagram"
-        val seconds = top?.value?.takeIf { it >= 60 } ?: 30 * 60
-        val screen = Distraction.screenTimeSeconds(context).takeIf { it >= 60 } ?: (2 * 60 + 49) * 60
+        val real = top?.value?.takeIf { it >= 60 }
+        val seconds = real ?: 30 * 60
+        // Real numbers when there are some; otherwise a believable example (30m of 2h 49m)
+        val screen = if (real != null) maxOf(Distraction.screenTimeSeconds(context), seconds) else (2 * 60 + 49) * 60
         NudgeOverlay.preview(context, NudgeOverlay.Info(
             pkg = pkg,
             label = label,

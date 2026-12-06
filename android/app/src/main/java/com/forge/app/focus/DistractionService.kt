@@ -216,7 +216,7 @@ class DistractionService : Service() {
                 pkg = pkg,
                 label = label,
                 appSeconds = todaySeconds,
-                screenSeconds = if (stopScreen) Distraction.screenTimeSeconds(this) else 0,
+                screenSeconds = if (stopScreen) maxOf(Distraction.screenTimeSeconds(this), todaySeconds) else 0,
                 line = line,
                 nextUp = next,
                 nudgeNumber = Distraction.today(this).nudges + pendingNudges

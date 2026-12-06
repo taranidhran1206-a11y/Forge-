@@ -129,7 +129,7 @@ tap id btn_focus_stop; sleep 2; alive "end focus" focusend
 sleep 2
 if adb shell dumpsys notification --noredact | grep -q "|$PKG|2200|"; then note "PASS     plan card is back after the session"; else note "FAIL     plan card did not come back"; fi
 
-# --- Distraction watch: Settings stands in for a distracting app
+# --- Distraction watch: Clock stands in for a distracting app (Settings hides other apps' overlays)
 adb shell appops set $PKG GET_USAGE_STATS allow
 tap id nav_focus; sleep 1
 adb shell input swipe 500 1600 500 700 300; sleep 1
@@ -137,7 +137,7 @@ tap id btn_distraction_toggle; sleep 3
 tap id tv_distraction_settings; sleep 1
 # Pick Settings as the distracting app through the real picker, and the shortest threshold
 tap id btn_choose_apps; sleep 2
-tap text "Settings"; sleep 1
+tap text "Clock" || tap text "Contacts"; sleep 1
 tap text "Save" || tap text "SAVE"; sleep 1
 tap id chip_nudge_1; sleep 1
 
@@ -154,6 +154,7 @@ if adb shell dumpsys window windows 2>/dev/null | grep -q ForgeNudgePill; then n
 sleep 5
 shot 18c_nudge_stop_preview
 if stop_up; then note "PASS     preview: the stop screen covers the screen"; else note "FAIL     preview: no stop screen window"; fi
+LEAVE_XY=$(find id btn_stop_leave)
 xy=$(find id btn_stop_hold)
 if [ -n "$xy" ]; then
   adb shell input tap $xy; sleep 2
@@ -167,21 +168,23 @@ fi
 alive "time nudge preview" nudgepreview
 
 adb logcat -c
-adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 75
+adb shell am start -a android.intent.action.SHOW_ALARMS >/dev/null 2>&1 || adb shell am start -a android.intent.action.MAIN -c android.intent.category.APP_CONTACTS >/dev/null 2>&1
+sleep 75
 adb shell dumpsys notification --noredact > "$OUT/notifications_distraction.txt" 2>/dev/null
 adb logcat -d -s ForgeDistraction > "$OUT/distraction_log.txt"
 grep -E "nudge" "$OUT/distraction_log.txt" | tail -4 | cut -c1-200 >> "$REPORT"
-if grep -q "nudge pill shown for com.android.settings" "$OUT/distraction_log.txt"; then note "PASS     after a minute in a distracting app, the pill slid down over it"; else note "FAIL     no pill after 75 s in Settings"; fi
+if grep -q "nudge pill shown for" "$OUT/distraction_log.txt"; then note "PASS     after a minute in a distracting app, the pill slid down over it"; else note "FAIL     no pill after 75 s in the distracting app"; fi
 if grep -q "|$PKG|2100|" "$OUT/notifications_distraction.txt"; then note "PASS     distraction watch is running"; else note "FAIL     distraction watch notification missing"; fi
 sleep 60
 shot 18_distraction_nudge
 adb logcat -d -s ForgeDistraction > "$OUT/distraction_log.txt"
-if stop_up && grep -q "nudge stop shown for com.android.settings" "$OUT/distraction_log.txt"; then
+if stop_up && grep -q "nudge stop shown for" "$OUT/distraction_log.txt"; then
   note "PASS     still on it a minute later: the stop screen covers the app"
 else
   note "FAIL     no stop screen after the second minute"; tail -8 "$OUT/distraction_log.txt" | cut -c1-200 >> "$REPORT"
 fi
-tap id btn_stop_leave || adb shell input keyevent KEYCODE_BACK
+# Another app's overlay isn't always in the UI dump, so fall back to where Leave sat in the preview
+tap id btn_stop_leave || { [ -n "${LEAVE_XY:-}" ] && adb shell input tap $LEAVE_XY; }
 sleep 3
 front=$(adb shell dumpsys activity activities 2>/dev/null | grep -E "topResumedActivity|mResumedActivity" | head -1)
 if echo "$front" | grep -qi "launcher"; then note "PASS     Leave goes to the home screen"; else note "FAIL     Leave didn't go home: $front"; fi
