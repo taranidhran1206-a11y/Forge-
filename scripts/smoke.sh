@@ -140,19 +140,59 @@ tap id btn_choose_apps; sleep 2
 tap text "Settings"; sleep 1
 tap text "Save" || tap text "SAVE"; sleep 1
 tap id chip_nudge_1; sleep 1
+
+# --- Time nudge: the pill and the stop screen drawn over the distracting app
+stop_up() { adb shell dumpsys window windows 2>/dev/null | grep -q ForgeNudgeStop; }
+adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
+adb shell input swipe 500 1500 500 1000 300; sleep 1
+tap id chip_style_firm; sleep 1
+shot 18a_nudge_settings
+note "STYLE    hint='$(text_of tv_style_hint)'"
+tap id btn_preview_nudge; sleep 1
+shot 18b_nudge_pill_preview
+if adb shell dumpsys window windows 2>/dev/null | grep -q ForgeNudgePill; then note "PASS     preview: the pill slides down over the screen"; else note "FAIL     preview: no pill window"; fi
+sleep 5
+shot 18c_nudge_stop_preview
+if stop_up; then note "PASS     preview: the stop screen covers the screen"; else note "FAIL     preview: no stop screen window"; fi
+xy=$(find id btn_stop_hold)
+if [ -n "$xy" ]; then
+  adb shell input tap $xy; sleep 2
+  if stop_up; then note "PASS     a quick tap on Hold does not close it"; else note "FAIL     a quick tap closed the stop screen"; fi
+  adb shell input swipe $xy $xy 3200; sleep 2
+  if stop_up; then note "FAIL     a full hold did not close the stop screen"; else note "PASS     a full hold closes the stop screen"; fi
+else
+  note "MISSING  id=btn_stop_hold (the stop screen isn't in the UI dump)"
+  adb shell input keyevent KEYCODE_BACK; sleep 2
+fi
+alive "time nudge preview" nudgepreview
+
+adb logcat -c
 adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 75
 adb shell dumpsys notification --noredact > "$OUT/notifications_distraction.txt" 2>/dev/null
-adb logcat -d -s ForgeDistraction | tail -40 > "$OUT/distraction_log.txt"
-tail -5 "$OUT/distraction_log.txt" | cut -c1-200 >> "$REPORT"
-if grep -q "|$PKG|2101|" "$OUT/notifications_distraction.txt"; then note "PASS     distraction nudge posted while in a distracting app"; else note "FAIL     no distraction nudge after 75 s in Settings"; fi
+adb logcat -d -s ForgeDistraction > "$OUT/distraction_log.txt"
+grep -E "nudge" "$OUT/distraction_log.txt" | tail -4 | cut -c1-200 >> "$REPORT"
+if grep -q "nudge pill shown for com.android.settings" "$OUT/distraction_log.txt"; then note "PASS     after a minute in a distracting app, the pill slid down over it"; else note "FAIL     no pill after 75 s in Settings"; fi
 if grep -q "|$PKG|2100|" "$OUT/notifications_distraction.txt"; then note "PASS     distraction watch is running"; else note "FAIL     distraction watch notification missing"; fi
-adb shell cmd statusbar expand-notifications; sleep 2; shot 18_distraction_nudge
-adb shell cmd statusbar collapse; sleep 1
+sleep 60
+shot 18_distraction_nudge
+adb logcat -d -s ForgeDistraction > "$OUT/distraction_log.txt"
+if stop_up && grep -q "nudge stop shown for com.android.settings" "$OUT/distraction_log.txt"; then
+  note "PASS     still on it a minute later: the stop screen covers the app"
+else
+  note "FAIL     no stop screen after the second minute"; tail -8 "$OUT/distraction_log.txt" | cut -c1-200 >> "$REPORT"
+fi
+tap id btn_stop_leave || adb shell input keyevent KEYCODE_BACK
+sleep 3
+front=$(adb shell dumpsys activity activities 2>/dev/null | grep -E "topResumedActivity|mResumedActivity" | head -1)
+if echo "$front" | grep -qi "launcher"; then note "PASS     Leave goes to the home screen"; else note "FAIL     Leave didn't go home: $front"; fi
+if stop_up; then note "FAIL     the stop screen is still up after leaving"; else note "PASS     the stop screen is gone after leaving"; fi
+shot 18d_after_leave
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 7
 tap id nav_focus; sleep 2
 adb shell input swipe 500 1600 500 700 300; sleep 2
 shot 19_focus_distraction_card
-note "DISTRACT total='$(text_of tv_distracted_total)' nudges='$(text_of tv_distraction_nudges)'"
+note "DISTRACT total='$(text_of tv_distracted_total)' nudges='$(text_of tv_distraction_nudges)' walked_away='$(text_of tv_distraction_left)'"
+if [ "$(text_of tv_distraction_left)" = "1" ]; then note "PASS     walking away is counted"; else note "FAIL     walked away count isn't 1"; fi
 
 # --- Gym log
 tap id nav_today; sleep 2

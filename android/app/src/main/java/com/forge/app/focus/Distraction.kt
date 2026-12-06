@@ -1,6 +1,8 @@
 package com.forge.app.focus
 
 import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -11,6 +13,7 @@ import android.os.Process
 import androidx.lifecycle.MutableLiveData
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -40,7 +43,9 @@ object Distraction {
 
     data class Today(
         val secondsByApp: Map<String, Int>,
-        val nudges: Int
+        val nudges: Int,
+        /** Times a stop screen ended with "Leave". */
+        val walkedAway: Int = 0
     ) {
         val totalSeconds: Int get() = secondsByApp.values.sum()
     }
@@ -70,6 +75,22 @@ object Distraction {
 
     fun setThresholdMinutes(context: Context, minutes: Int) {
         prefs(context).edit().putInt("threshold_min", minutes).apply()
+    }
+
+    /**
+     * How a nudge looks once Forge may draw over other apps:
+     *  quiet  — a notification only (the old way)
+     *  gentle — the pill slides down over the app
+     *  firm   — the pill first; stay on and the stop screen comes next
+     *  strict — the stop screen every time
+     */
+    val STYLES = listOf("quiet", "gentle", "firm", "strict")
+
+    fun nudgeStyle(context: Context): String =
+        prefs(context).getString("nudge_style", "firm")?.takeIf { it in STYLES } ?: "firm"
+
+    fun setNudgeStyle(context: Context, style: String) {
+        if (style in STYLES) prefs(context).edit().putString("nudge_style", style).apply()
     }
 
     fun snoozedUntil(context: Context): Long = prefs(context).getLong("snoozed_until", 0L)
@@ -159,7 +180,20 @@ object Distraction {
             json.keys().forEach { key -> map[key] = json.optInt(key, 0) }
         } catch (_: Exception) {
         }
-        return Today(map, p.getInt("nudges", 0))
+        return Today(map, p.getInt("nudges", 0), p.getInt("walked_away", 0))
+    }
+
+    @Synchronized
+    fun addWalkedAway(context: Context) {
+        val day = today(context)
+        val p = prefs(context)
+        val e = p.edit().putInt("walked_away", day.walkedAway + 1)
+        if (p.getString("date", "") != todayKey()) {
+            // first thing today: start the day's numbers fresh
+            e.putString("date", todayKey()).putString("seconds", "{}").putInt("nudges", 0)
+        }
+        e.apply()
+        live.postValue(System.currentTimeMillis())
     }
 
     @Synchronized
@@ -174,7 +208,48 @@ object Distraction {
             .putString("date", todayKey())
             .putString("seconds", json.toString())
             .putInt("nudges", day.nudges + nudges)
+            .putInt("walked_away", day.walkedAway)
             .apply()
+    }
+
+    /**
+     * Time on the phone today, every app but the home screen: added up from Android's own
+     * record of which app was in front (needs Usage access). 0 when that isn't available.
+     */
+    fun screenTimeSeconds(context: Context): Int {
+        if (!hasUsageAccess(context)) return 0
+        return try {
+            val usage = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+            val midnight = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val now = System.currentTimeMillis()
+            val home = context.packageManager.resolveActivity(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY
+            )?.activityInfo?.packageName
+            val events = usage.queryEvents(midnight, now)
+            val event = UsageEvents.Event()
+            var front: String? = null
+            var since = 0L
+            var total = 0L
+            fun close(at: Long) {
+                if (front != null && front != home && front != "com.android.systemui") total += (at - since).coerceAtLeast(0L)
+                front = null
+            }
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                when (event.eventType) {
+                    1 -> { close(event.timeStamp); front = event.packageName; since = event.timeStamp } // resumed
+                    2, 23 -> if (event.packageName == front) close(event.timeStamp)                   // paused, stopped
+                    16 -> close(event.timeStamp)                                                       // screen off
+                }
+            }
+            close(now)
+            (total / 1000).toInt()
+        } catch (_: Exception) {
+            0
+        }
     }
 
     fun minutesText(seconds: Int): String {

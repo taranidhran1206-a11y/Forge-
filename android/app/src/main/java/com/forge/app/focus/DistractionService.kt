@@ -154,6 +154,8 @@ class DistractionService : Service() {
         Distraction.currentAppLabel = if (screenInUse && pkg != null && pkg != packageName) {
             Distraction.label(this, pkg)
         } else null
+        // A pill or stop screen belongs to one app: take it down once that app isn't in front
+        NudgeOverlay.frontChanged(if (distracting) pkg else null)
 
         if (distracting) {
             pending[pkg!!] = (pending[pkg] ?: 0) + seconds
@@ -200,6 +202,31 @@ class DistractionService : Service() {
             append("${Distraction.minutesText(todaySeconds)} on $label today.")
             if (next != null) append(" Next up: $next.")
         }
+
+        // Drawn over the app itself when Forge may, like AppBlock's time nudge; a notification otherwise
+        val style = Distraction.nudgeStyle(this)
+        if (style != "quiet" && NudgeOverlay.canShow(this)) {
+            val stopScreen = style == "strict" || (style == "firm" && nudgesInStreak >= 2)
+            val line = when (nudgesInStreak) {
+                1 -> "${Distraction.minutesText(streakSeconds)} straight on $label."
+                2 -> "Still on $label. ${Distraction.minutesText(streakSeconds)} now."
+                else -> "$label has had ${Distraction.minutesText(streakSeconds)}. Close it."
+            }
+            val info = NudgeOverlay.Info(
+                pkg = pkg,
+                label = label,
+                appSeconds = todaySeconds,
+                screenSeconds = if (stopScreen) Distraction.screenTimeSeconds(this) else 0,
+                line = line,
+                nextUp = next,
+                nudgeNumber = Distraction.today(this).nudges + pendingNudges
+            )
+            android.util.Log.i("ForgeDistraction", "nudge ${if (stopScreen) "stop" else "pill"} ($style) for $pkg after ${streakSeconds}s")
+            if (stopScreen) NudgeOverlay.showStop(this, info) else NudgeOverlay.showPill(this, info)
+            notifications.cancel(NOTIF_NUDGE)
+            return
+        }
+        android.util.Log.i("ForgeDistraction", "nudge notification ($style) for $pkg after ${streakSeconds}s")
 
         val nudge = NotificationCompat.Builder(this, CHANNEL_NUDGE)
             .setSmallIcon(R.drawable.ic_timer)

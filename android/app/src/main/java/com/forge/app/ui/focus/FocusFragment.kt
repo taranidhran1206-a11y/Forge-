@@ -29,6 +29,7 @@ import com.forge.app.focus.FocusService
 import com.forge.app.focus.Distraction
 import com.forge.app.focus.DistractionService
 import com.forge.app.focus.FocusState
+import com.forge.app.focus.NudgeOverlay
 import com.forge.app.focus.NudgeStore
 import com.forge.app.ui.ForgeViewModelFactory
 import com.forge.app.ui.today.TodayViewModel
@@ -379,6 +380,18 @@ class FocusFragment : Fragment() {
         binding.rowSetupUsage.setOnClickListener { openUsageAccess() }
         binding.rowSetupNotifications.setOnClickListener { openNotificationSettings() }
         binding.rowSetupBattery.setOnClickListener { askBatteryUnrestricted() }
+        binding.rowSetupOverlay.setOnClickListener { openOverlaySettings() }
+        listOf(
+            binding.chipStyleQuiet to "quiet", binding.chipStyleGentle to "gentle",
+            binding.chipStyleFirm to "firm", binding.chipStyleStrict to "strict"
+        ).forEach { (chip, style) ->
+            chip.setOnClickListener {
+                Distraction.setNudgeStyle(context, style)
+                if (style != "quiet" && !NudgeOverlay.canShow(context)) openOverlaySettings()
+                renderDistraction()
+            }
+        }
+        binding.btnPreviewNudge.setOnClickListener { previewNudge() }
         binding.btnChooseApps.setOnClickListener { showAppPicker() }
         binding.tvDistractionSettings.setOnClickListener {
             val open = binding.llDistractionSettings.visibility != View.VISIBLE
@@ -462,6 +475,54 @@ class FocusFragment : Fragment() {
         }
     }
 
+    private fun openOverlaySettings() {
+        val context = requireContext()
+        Toast.makeText(context, "Turn on \"Allow display over other apps\" for Forge", Toast.LENGTH_LONG).show()
+        try {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                android.net.Uri.parse("package:${context.packageName}")))
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /** Shows the pill and then the stop screen over Forge, with today's real numbers where there are any. */
+    private fun previewNudge() {
+        val context = requireContext()
+        if (!NudgeOverlay.canShow(context)) {
+            openOverlaySettings()
+            return
+        }
+        val today = Distraction.today(context)
+        val top = today.secondsByApp.maxByOrNull { it.value }
+        val pkg = top?.key ?: "com.instagram.android"
+        val label = if (top != null) Distraction.label(context, pkg) else "Instagram"
+        val seconds = top?.value?.takeIf { it >= 60 } ?: 30 * 60
+        val screen = Distraction.screenTimeSeconds(context).takeIf { it >= 60 } ?: (2 * 60 + 49) * 60
+        NudgeOverlay.preview(context, NudgeOverlay.Info(
+            pkg = pkg,
+            label = label,
+            appSeconds = seconds,
+            screenSeconds = screen,
+            line = "$label has had ${Distraction.minutesText(seconds)}. Close it.",
+            nextUp = nextOpenLabor(context),
+            nudgeNumber = today.nudges + 1
+        ))
+    }
+
+    private fun nextOpenLabor(context: android.content.Context): String? = try {
+        val prefs = context.getSharedPreferences("forge_widget_prefs", android.content.Context.MODE_PRIVATE)
+        val arr = org.json.JSONArray(prefs.getString("labors_json", "[]"))
+        (0 until arr.length()).map { arr.getJSONObject(it) }
+            .firstOrNull { !it.optBoolean("done", false) }
+            ?.optString("name")?.takeIf { it.isNotBlank() }
+    } catch (_: Exception) {
+        null
+    }
+
     private fun showAppPicker() {
         val context = requireContext()
         val apps = Distraction.launcherApps(context)
@@ -495,6 +556,21 @@ class FocusFragment : Fragment() {
         b.rowSetupUsage.visibility = if (enabled && !usage) View.VISIBLE else View.GONE
         b.rowSetupNotifications.visibility = if (enabled && !notify) View.VISIBLE else View.GONE
         b.rowSetupBattery.visibility = if (enabled && !battery) View.VISIBLE else View.GONE
+        val style = Distraction.nudgeStyle(context)
+        val overlay = NudgeOverlay.canShow(context)
+        b.rowSetupOverlay.visibility = if (enabled && style != "quiet" && !overlay) View.VISIBLE else View.GONE
+        listOf(
+            b.chipStyleQuiet to "quiet", b.chipStyleGentle to "gentle",
+            b.chipStyleFirm to "firm", b.chipStyleStrict to "strict"
+        ).forEach { (chip, s) ->
+            chip.setBackgroundResource(if (s == style) R.drawable.bg_chip_on else R.drawable.bg_chip_neutral)
+        }
+        b.tvStyleHint.text = when (style) {
+            "quiet" -> "Just a notification. Nothing covers the app."
+            "gentle" -> "A pill slides down over the app for a few seconds."
+            "strict" -> "A stop screen every time. Carrying on takes a hold."
+            else -> "The pill first. Stay on, and a stop screen asks you to leave."
+        } + if (style != "quiet" && !overlay) " Needs display over other apps." else ""
 
         val threshold = Distraction.thresholdMinutes(context)
         b.tvDistractionStatus.text = when {
@@ -509,6 +585,7 @@ class FocusFragment : Fragment() {
         val today = Distraction.today(context)
         b.tvDistractedTotal.text = Distraction.minutesText(today.totalSeconds)
         b.tvDistractionNudges.text = today.nudges.toString()
+        b.tvDistractionLeft.text = today.walkedAway.toString()
         val top = today.secondsByApp.entries.sortedByDescending { it.value }.take(4)
         val signature = top.joinToString("|") { "${it.key}:${it.value / 60}" }
         if (b.llDistractionApps.tag != signature) {
