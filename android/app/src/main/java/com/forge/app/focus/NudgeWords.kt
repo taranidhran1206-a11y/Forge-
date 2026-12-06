@@ -42,16 +42,16 @@ object NudgeWords {
         "Get up. Drink water. Start the next thing."
     )
 
-    /** {goal} is one of your goals, {app} the app. */
+    /** {goal} is one of your goals, {app} the app. Quoted or up front, so any wording of a goal reads right. */
     private val goalLines = listOf(
-        "Is this getting you closer to {goal}?",
-        "{goal} won't happen in {app}.",
-        "Future you, with {goal}, is watching.",
+        "{goal}. Is this getting you there?",
         "{goal}. Remember why you started.",
-        "An hour in here is an hour away from {goal}.",
-        "You said you wanted {goal}. Act like it.",
-        "{goal} is built in hours like this one.",
-        "Would the person who gets {goal} still be scrolling?"
+        "{goal}. It's built in hours like this one.",
+        "{goal}. This scroll isn't part of the plan.",
+        "You wrote down \"{goal}\". Act like it.",
+        "\"{goal}\" won't happen in {app}.",
+        "Would the person who gets \"{goal}\" still be scrolling?",
+        "Every hour in here is an hour away from \"{goal}\"."
     )
 
     fun headline(context: Context, app: String): String =
