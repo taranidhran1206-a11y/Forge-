@@ -541,7 +541,8 @@ class FocusFragment : Fragment() {
         val seconds = real ?: 30 * 60
         // Real numbers when there are some; otherwise a believable example (30m of 2h 49m)
         val screen = if (real != null) maxOf(Distraction.screenTimeSeconds(context), seconds) else (2 * 60 + 49) * 60
-        NudgeOverlay.preview(context, NudgeOverlay.Info(
+        // Two nudges' worth of words, so the preview shows how they change
+        fun sample() = NudgeOverlay.Info(
             pkg = pkg,
             label = label,
             headline = com.forge.app.focus.NudgeWords.headline(context, label),
@@ -550,7 +551,8 @@ class FocusFragment : Fragment() {
             line = com.forge.app.focus.NudgeWords.line(context, label, seconds, 1),
             nextUp = nextOpenLabor(context),
             nudgeNumber = today.nudges + 1
-        ))
+        )
+        NudgeOverlay.preview(context, sample(), sample())
     }
 
     private fun nextOpenLabor(context: android.content.Context): String? = try {

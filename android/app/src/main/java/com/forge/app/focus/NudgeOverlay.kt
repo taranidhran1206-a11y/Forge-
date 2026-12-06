@@ -93,12 +93,12 @@ object NudgeOverlay {
     }
 
     /** The Focus screen's "Preview": the pill, then the stop screen, over Forge itself. */
-    fun preview(context: Context, info: Info) {
+    fun preview(context: Context, pillInfo: Info, stopInfo: Info) {
         val app = context.applicationContext
         main.post {
             previewing = true
-            showPillNow(app, info.copy(preview = true))
-            main.postDelayed({ showStopNow(app, info.copy(preview = true)) }, PILL_MS - 600)
+            showPillNow(app, pillInfo.copy(preview = true))
+            main.postDelayed({ showStopNow(app, stopInfo.copy(preview = true)) }, PILL_MS - 600)
         }
     }
 
