@@ -18,18 +18,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Make or change a routine: its name and exercises with sets, rep range and rest. */
+/** Make or change a routine: its name and exercises with sets, rep range, rest, supersets and notes. */
 object RoutineEditor {
 
-    private data class Line(var exercise: String, var bodyPart: String, var sets: Int, var low: Int, var high: Int, var rest: Int)
+    private data class Line(
+        var exercise: String, var bodyPart: String, var sets: Int, var low: Int, var high: Int, var rest: Int,
+        /** In a superset with the next exercise */
+        var linkNext: Boolean = false,
+        var notes: String = ""
+    )
 
     fun open(c: Context, scope: CoroutineScope, routineId: Long?) {
         scope.launch {
             val dao = GymDatabase.get(c).gymDao()
             val routine = routineId?.let { withContext(Dispatchers.IO) { dao.routine(it) } }
-            val lines = routineId?.let { id ->
-                withContext(Dispatchers.IO) { dao.routineItems(id) }.map { Line(it.exercise, it.bodyPart, it.sets, it.repsLow, it.repsHigh, it.restSec) }
-            }?.toMutableList() ?: mutableListOf()
+            val items = routineId?.let { id -> withContext(Dispatchers.IO) { dao.routineItems(id) } }.orEmpty()
+            val lines = items.mapIndexed { i, it ->
+                val next = items.getOrNull(i + 1)
+                Line(it.exercise, it.bodyPart, it.sets, it.repsLow, it.repsHigh, it.restSec,
+                    linkNext = it.superset > 0 && next?.superset == it.superset, notes = it.notes)
+            }.toMutableList()
             build(c, scope, routine, lines)
         }
     }
@@ -47,10 +55,15 @@ object RoutineEditor {
             list.removeAllViews()
             if (lines.isEmpty()) list.addView(Kit.sub(c, "Add the exercises you do on this day.").apply { setPadding(0, 0, 0, Kit.dp(c, 12)) })
             lines.forEachIndexed { i, line ->
-                val card = Kit.card(c, bottom = 8, vertical = false).apply { gravity = Gravity.CENTER_VERTICAL }
+                val inSuperset = line.linkNext || lines.getOrNull(i - 1)?.linkNext == true
+                val card = Kit.card(c, bottom = if (line.linkNext) 2 else 8, vertical = false).apply { gravity = Gravity.CENTER_VERTICAL }
+                if (inSuperset) card.addView(android.view.View(c).apply { setBackgroundColor(Kit.RED) },
+                    LinearLayout.LayoutParams(Kit.dp(c, 3), Kit.dp(c, 40)).apply { marginEnd = Kit.dp(c, 10) })
                 val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
                 col.addView(Kit.row(c, line.exercise))
-                col.addView(Kit.sub(c, "${line.sets} × ${line.low}–${line.high} reps · rest ${line.rest}s"))
+                col.addView(Kit.sub(c, "${line.sets} × ${line.low}–${line.high} reps · " +
+                    (if (line.linkNext) "superset, no rest" else "rest ${line.rest}s") +
+                    if (line.notes.isNotBlank()) " · “${line.notes}”" else ""))
                 card.addView(col, Kit.weight())
                 if (i > 0) card.addView(Kit.mono(c, "↑", Kit.FG2).apply {
                     setPadding(Kit.dp(c, 10), Kit.dp(c, 6), Kit.dp(c, 10), Kit.dp(c, 6))
@@ -58,6 +71,14 @@ object RoutineEditor {
                 })
                 card.setOnClickListener { editLine(c, line, onRemove = { lines.remove(line); render() }) { render() } }
                 list.addView(card)
+                if (i < lines.size - 1) {
+                    list.addView(Kit.sub(c, if (line.linkNext) "Superset ✓  ·  tap to split" else "+ Superset with the next one",
+                        if (line.linkNext) Kit.RED_TEXT else Kit.FG3).apply {
+                        gravity = Gravity.CENTER
+                        setPadding(0, Kit.dp(c, 2), 0, Kit.dp(c, 8))
+                        setOnClickListener { line.linkNext = !line.linkNext; render() }
+                    })
+                }
             }
         }
         render()
@@ -82,9 +103,17 @@ object RoutineEditor {
                         dao.deleteRoutineItems(routine.id)
                         routine.id
                     }
+                    // Linked runs of exercises share a superset number
+                    var group = 0
+                    var open = false
                     lines.forEachIndexed { i, l ->
+                        val linked = l.linkNext && i < lines.size - 1
+                        if (linked && !open) { group++; open = true }
+                        val number = if (open) group else 0
                         dao.insertRoutineItem(RoutineItem(routineId = id, exercise = l.exercise, bodyPart = l.bodyPart,
-                            sets = l.sets, repsLow = l.low, repsHigh = l.high, restSec = l.rest, sortOrder = i))
+                            sets = l.sets, repsLow = l.low, repsHigh = l.high, restSec = l.rest, sortOrder = i,
+                            superset = number, notes = l.notes))
+                        if (!linked) open = false
                     }
                 }
                 dialog?.dismiss()
@@ -117,6 +146,7 @@ object RoutineEditor {
         val low = Kit.input(c, "Fewest reps", InputType.TYPE_CLASS_NUMBER).apply { setText(line.low.toString()) }
         val high = Kit.input(c, "Most reps", InputType.TYPE_CLASS_NUMBER).apply { setText(line.high.toString()) }
         val rest = Kit.input(c, "Rest (seconds)", InputType.TYPE_CLASS_NUMBER).apply { setText(line.rest.toString()) }
+        val notes = Kit.input(c, "e.g. seat on 4, slow on the way down").apply { setText(line.notes) }
         val box = LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(Kit.dp(c, 20), Kit.dp(c, 8), Kit.dp(c, 20), 0)
@@ -130,6 +160,8 @@ object RoutineEditor {
             addView(r)
             addView(Kit.sub(c, "Rest between sets"))
             addView(rest)
+            addView(Kit.sub(c, "Note"))
+            addView(notes)
         }
         AlertDialog.Builder(c, R.style.ForgeDialogTheme)
             .setTitle(line.exercise)
@@ -139,6 +171,7 @@ object RoutineEditor {
                 line.low = (low.text.toString().toIntOrNull() ?: line.low).coerceIn(1, 100)
                 line.high = (high.text.toString().toIntOrNull() ?: line.high).coerceIn(line.low, 100)
                 line.rest = (rest.text.toString().toIntOrNull() ?: line.rest).coerceIn(0, 900)
+                line.notes = notes.text.toString().trim()
                 onDone()
             }
             .setNeutralButton("Remove") { _, _ -> onRemove() }

@@ -24,6 +24,29 @@ object Muscles {
 
     fun group(muscle: String): String? = MAP[muscle.lowercase()]
 
+    /** Regions on the muscle map an exercise works: (main, also). */
+    fun regions(ex: GymCatalogue.Exercise?, bodyPart: String = ""): Pair<Set<String>, Set<String>> {
+        val main = ex?.primary?.flatMap { MuscleShapes.MUSCLES[it.lowercase()].orEmpty() }?.toSet().orEmpty()
+            .ifEmpty { MuscleShapes.GROUPS[ex?.group ?: bodyPart].orEmpty().toSet() }
+        val also = ex?.secondary?.flatMap { MuscleShapes.MUSCLES[it.lowercase()].orEmpty() }?.toSet().orEmpty() - main
+        return main to also
+    }
+
+    /**
+     * How much each region was worked by [sets] (exercise names; warm-ups left out by the caller),
+     * 0..1 against the most-worked region. Main muscles count a full set, the others half.
+     */
+    fun heat(sets: List<String>, lookup: (String) -> GymCatalogue.Exercise?, bodyParts: Map<String, String> = emptyMap()): Map<String, Float> {
+        val load = HashMap<String, Double>()
+        for (name in sets) {
+            val (main, also) = regions(lookup(name), bodyParts[name].orEmpty())
+            main.forEach { load[it] = (load[it] ?: 0.0) + 1.0 }
+            also.forEach { load[it] = (load[it] ?: 0.0) + 0.5 }
+        }
+        val top = load.values.maxOrNull() ?: return emptyMap()
+        return load.mapValues { (it.value / top).toFloat().coerceIn(0.25f, 1f) }
+    }
+
     enum class State(val label: String) { FRESH("Ready"), RECOVERING("Recovering"), WORKED("Worked hard"), IDLE("Not trained this week") }
 
     data class Status(val group: String, val state: State, val hardSets: Double, val hoursSince: Double?)

@@ -20,7 +20,9 @@ object GymCatalogue {
         val category: String,
         /** Folder name in Free Exercise DB for the start/end photos; empty when there are none. */
         val imageId: String,
-        val instructions: List<String>
+        val instructions: List<String>,
+        /** compound or isolation, when known */
+        val mechanic: String = ""
     ) {
         /** Old name for the muscle group, kept so logged sets keep their body part. */
         val bodyPart: String get() = group
@@ -51,7 +53,8 @@ object GymCatalogue {
                     level = o.optString("l"),
                     category = o.optString("c"),
                     imageId = o.optString("i"),
-                    instructions = strings(o.optJSONArray("x"))
+                    instructions = strings(o.optJSONArray("x")),
+                    mechanic = o.optString("k").takeIf { it != "null" } ?: ""
                 )
             }
         } catch (_: Exception) {
@@ -71,11 +74,12 @@ object GymCatalogue {
     }
 
     /** Matches every word of the query against name, muscles and equipment; photo entries first. */
-    fun search(context: Context, query: String, group: String? = null, limit: Int = 80): List<Exercise> {
+    fun search(context: Context, query: String, group: String? = null, limit: Int = 80, equipment: String? = null): List<Exercise> {
         val words = query.lowercase().split(' ').filter { it.isNotBlank() }
         val phrase = words.joinToString(" ")
         return all(context).asSequence()
             .filter { group == null || it.group == group }
+            .filter { equipment == null || Equipment.of(it.equipment).key == equipment }
             .filter { e ->
                 if (words.isEmpty()) true else {
                     val hay = "${e.name} ${e.group} ${e.primary.joinToString(" ")} ${e.equipment}".lowercase()
@@ -118,6 +122,38 @@ object GymCatalogue {
             .toList()
     }
 
+    /** How many exercises each muscle group and each equipment kind has. */
+    fun counts(context: Context): Pair<Map<String, Int>, Map<String, Int>> {
+        val list = all(context)
+        return list.groupingBy { it.group }.eachCount() to list.groupingBy { Equipment.of(it.equipment).key }.eachCount()
+    }
+
     fun titleCase(name: String): String =
         name.split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+}
+
+/** Equipment kinds for browsing, grouping the exercise list's many spellings. */
+object Equipment {
+    data class Kind(val key: String, val label: String, val names: Set<String>)
+
+    val ALL = listOf(
+        Kind("barbell", "Barbell", setOf("barbell", "olympic barbell")),
+        Kind("dumbbell", "Dumbbell", setOf("dumbbell")),
+        Kind("bodyweight", "Bodyweight", setOf("body weight", "weighted", "assisted")),
+        Kind("kettlebell", "Kettlebell", setOf("kettlebell")),
+        Kind("ezbar", "EZ bar", setOf("ez barbell", "ez bar")),
+        Kind("cable", "Cable", setOf("cable", "rope")),
+        Kind("machine", "Machine", setOf("leverage machine", "machine", "upper body ergometer", "skierg machine", "stationary bike", "elliptical machine")),
+        Kind("smith", "Smith machine", setOf("smith machine")),
+        Kind("sled", "Sled", setOf("sled machine")),
+        Kind("band", "Band", setOf("band", "resistance band")),
+        Kind("medball", "Medicine ball", setOf("medicine ball")),
+        Kind("ball", "Stability ball", setOf("stability ball", "exercise ball", "bosu ball")),
+        Kind("roller", "Roller", setOf("foam roll", "roller", "wheel roller")),
+        Kind("other", "Other", setOf("other", "hammer", ""))
+    )
+
+    fun of(equipment: String): Kind = ALL.firstOrNull { equipment.lowercase() in it.names } ?: ALL.last()
+
+    fun byKey(key: String): Kind? = ALL.firstOrNull { it.key == key }
 }

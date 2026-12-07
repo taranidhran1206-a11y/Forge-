@@ -95,6 +95,9 @@ object SyncEngine {
         Table("gym_sets", gym, fks = mapOf("workoutId" to "workouts"),
             where = "workoutId IN (SELECT id FROM workouts WHERE endedAt IS NOT NULL)"),
         Table("body_weights", gym, natural = listOf("date")),
+        // Session notes travel with their finished workout; pinned notes (no workout) always.
+        Table("exercise_notes", gym, fks = mapOf("workoutId" to "workouts"), natural = listOf("exercise", "workoutId"),
+            where = "workoutId IS NULL OR workoutId IN (SELECT id FROM workouts WHERE endedAt IS NOT NULL)"),
         Table("meals", fuel)
     )
 

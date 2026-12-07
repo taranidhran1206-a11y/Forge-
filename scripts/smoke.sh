@@ -219,26 +219,60 @@ adb shell input swipe 500 1800 500 400 300; sleep 1
 before_gym=$(text_of tv_labor_count)
 tap id card_gym_link && {
   sleep 3; shot 20_gym_idle; alive "open Gym" gymopen
+  # Exercises: browse on Forge's own muscle map, by muscle and by equipment
+  tap id tab_gym_explore; sleep 2; shot 20a_gym_explore
+  if has id tile_muscle_chest; then note "PASS     Exercises tab shows the muscle tiles"; else note "FAIL     no muscle tiles on the Exercises tab"; fi
+  adb shell input swipe 500 1800 500 500 300; sleep 1
+  adb shell input swipe 500 1800 500 500 300; sleep 1; shot 20b_gym_equipment
+  if has desc "Barbell" || has text "Barbell"; then note "PASS     equipment tiles are there"; else note "FAIL     no equipment tiles"; fi
+  adb shell input swipe 500 500 500 1800 300; sleep 1; adb shell input swipe 500 500 500 1800 300; sleep 1
+  tap id tile_muscle_chest; sleep 3; shot 20c_gym_chest_list; alive "chest list" gymchest
+  tap id et_exercise_search; adb shell input text "barbell%sbench"; sleep 3
+  tap text "Barbell Bench Press - Medium Grip"; sleep 3; shot 20d_exercise_page
+  if has id mm_exercise; then note "PASS     the exercise page shows the muscles it works"; else note "FAIL     no muscle map on the exercise page"; fi
+  tap id tab_ex_howto; sleep 3; shot 20e_exercise_howto; alive "exercise how-to" gymhowto
+  tap id tab_ex_history; sleep 1
+  tap text "Close"; sleep 1; tap text "Close"; sleep 1
+  # Train: a top set with RPE, then a superset
+  tap id tab_gym_train; sleep 2
   tap id btn_start_workout; sleep 2
   tap id btn_add_exercise; sleep 2
   tap id et_exercise_search; adb shell input text "barbell%sbench"; sleep 3
   shot 21_gym_picker
   tap text "Barbell Bench Press"; sleep 3
   tap id et_set_kg; adb shell input text "60"
-  tap id et_set_reps; adb shell input text "8"
+  tap id et_set_reps; adb shell input text "8"; sleep 1
+  tap id btn_set_type; sleep 1; shot 21b_set_types
+  tap desc "Top set"; sleep 2
+  dump; if grep -q 'text="T"' "$OUT/ui.xml"; then note "PASS     the set is a top set (T)"; else note "FAIL     set type didn't change to top set"; fi
+  if [ "$(text_of et_set_kg)" = "60" ]; then note "PASS     typed weight survives the redraw"; else note "FAIL     weight lost after changing type: '$(text_of et_set_kg)'"; fi
+  tap id btn_set_rpe; sleep 1; tap text "8   ·   Two more left"; sleep 2
+  if [ "$(text_of btn_set_rpe)" = "8" ]; then note "PASS     RPE 8 saved on the set"; else note "FAIL     RPE: '$(text_of btn_set_rpe)'"; fi
   tap id btn_set_done; sleep 2
+  dump; grep -q 'content-desc="Set done"' "$OUT/ui.xml" && note "PASS     the set stays ticked" || note "FAIL     the set didn't stay ticked"
+  tap id chip_plates; sleep 2; shot 21c_plates
+  if has text "Each side: 20" ; then note "PASS     plate calculator: 60 kg is 20 a side"; else note "FAIL     plate calculator"; fi
+  tap text "Close" || tap text "CLOSE"; sleep 1
+  reveal id btn_add_exercise; tap id btn_add_exercise; sleep 2
+  tap id et_exercise_search; adb shell input text "dumbbell%sflyes"; sleep 3
+  tap text "Dumbbell Flyes"; sleep 3
+  reveal desc "More for Dumbbell Flyes"; tap desc "More for Dumbbell Flyes"; sleep 1
+  tap text "Superset with…"; sleep 1; tap text "Barbell Bench Press"; sleep 3
+  adb shell input swipe 500 600 500 1800 300; sleep 1; adb shell input swipe 500 600 500 1800 300; sleep 1
   shot 22_gym_active; alive "log a set" gymset
-  dump; grep -q 'content-desc="Done"' "$OUT/ui.xml" && note "PASS     the set stays ticked" || note "FAIL     the set didn't stay ticked"
-  tap id btn_finish_workout || tap text "Finish workout"; sleep 3
-  has text "Finish" && { tap text "Finish"; sleep 3; }
+  dump; if grep -qi "Superset A" "$OUT/ui.xml"; then note "PASS     two exercises linked as a superset"; else note "FAIL     no superset after linking"; fi
+  reveal id btn_finish_workout; tap id btn_finish_workout || tap text "Finish workout"; sleep 3
+  { tap text "Finish" || tap text "FINISH"; } && sleep 3
   shot 23_gym_finished; alive "finish workout" gymfinish
-  dump; grep -q "Workout saved" "$OUT/ui.xml" && note "PASS     the workout is saved" || note "FAIL     no saved-workout summary"
-  tap text "Nice" || tap text "NICE"; sleep 2
+  dump; grep -qi "Workout saved" "$OUT/ui.xml" && note "PASS     the workout is saved" || note "FAIL     no saved-workout summary"
+  if has id mm_workout; then note "PASS     the summary shows the muscles worked"; else note "FAIL     no heat map on the summary"; fi
+  adb shell input swipe 500 1800 500 500 300; sleep 1; shot 23b_gym_summary_lower
+  reveal id btn_summary_done; tap id btn_summary_done; sleep 2
   dump; grep -q "Barbell Bench Press" "$OUT/ui.xml" && note "PASS     the workout shows on the Gym page" || note "FAIL     finished workout not shown"
   shot 24_gym_after
-  adb shell input swipe 500 1800 500 500 300; sleep 1; shot 25_gym_lower
-  adb shell input swipe 500 1800 500 500 300; sleep 1
-  { tap text "Exercise library" || tap text "EXERCISE LIBRARY"; } && { sleep 3; shot 26_gym_library; alive "exercise library" gymlib; adb shell input keyevent KEYCODE_BACK; sleep 1; }
+  tap id tab_gym_progress; sleep 2; shot 25_gym_progress
+  if has id mm_recovery; then note "PASS     Progress shows the recovery map"; else note "FAIL     no recovery map"; fi
+  alive "gym progress" gymprogress
   adb shell input keyevent KEYCODE_BACK; sleep 2
 }
 # Leave any sheet still open so the rest of the run isn't stuck behind it

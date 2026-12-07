@@ -13,7 +13,9 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -21,10 +23,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.graphics.ColorUtils
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.lifecycleScope
@@ -32,16 +36,19 @@ import com.forge.app.R
 import com.forge.app.data.ForgeDatabase
 import com.forge.app.data.ForgeRepository
 import com.forge.app.gym.BodyWeight
+import com.forge.app.gym.Equipment
+import com.forge.app.gym.ExerciseNote
 import com.forge.app.gym.GymCatalogue
 import com.forge.app.gym.GymDatabase
 import com.forge.app.gym.GymSet
+import com.forge.app.gym.MuscleShapes
 import com.forge.app.gym.Muscles
 import com.forge.app.gym.Routine
 import com.forge.app.gym.RoutineItem
 import com.forge.app.gym.SetWithDate
 import com.forge.app.gym.Strength
 import com.forge.app.gym.Workout
-import com.forge.app.gym.WorkoutSummary
+import com.forge.app.gym.WorkoutExercise
 import com.forge.app.ui.kit.Kit
 import com.forge.app.ui.kit.Spark
 import kotlinx.coroutines.Dispatchers
@@ -53,43 +60,63 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Gym log: routines, a workout screen with a row per set (previous, kg, reps, done),
- * rest timer, records, muscle recovery, body weight and history.
+ * Gym log, three tabs: Train (start a workout, routines, recent), Exercises (browse by muscle or
+ * equipment) and Progress (recovery map, records, body weight, history). A running workout takes
+ * the whole page: exercise cards with set rows (type, previous, kg, reps, RPE, done), supersets,
+ * notes, rest timer and plate calculator.
  */
 class GymFragment : Fragment() {
 
     private val dao by lazy { GymDatabase.get(requireContext()).gymDao() }
     private val handler = Handler(Looper.getMainLooper())
+    private val prefs by lazy { requireContext().getSharedPreferences("forge_prefs", Context.MODE_PRIVATE) }
 
     private lateinit var title: TextView
+    private lateinit var tabsBox: LinearLayout
     private lateinit var idle: LinearLayout
+    private lateinit var trainBox: LinearLayout
+    private lateinit var exploreBox: LinearLayout
+    private lateinit var progressBox: LinearLayout
     private lateinit var activeBox: LinearLayout
+    private var tab = 0
 
-    // idle parts
+    // Train
     private lateinit var weekStats: List<TextView>
     private lateinit var routinesBox: LinearLayout
-    private lateinit var recoveryBox: LinearLayout
+    private lateinit var recentBox: LinearLayout
+
+    // Exercises
+    private lateinit var exploreResults: LinearLayout
+    private lateinit var exploreGrids: LinearLayout
+
+    // Progress
+    private lateinit var recoveryMap: MuscleMapView
+    private lateinit var recoveryList: LinearLayout
     private lateinit var weightBox: LinearLayout
     private lateinit var bestsBox: LinearLayout
     private lateinit var historyBox: LinearLayout
 
-    // active parts
+    // Workout
     private lateinit var activeName: TextView
     private lateinit var activeSummary: TextView
     private lateinit var activeTime: TextView
     private lateinit var restCard: LinearLayout
     private lateinit var restTime: TextView
+    private lateinit var restLabel: TextView
     private lateinit var exercisesBox: LinearLayout
 
     private var active: Workout? = null
     private var setsObservedFor = -1L
     private var sets: List<GymSet> = emptyList()
+    private var notes: List<ExerciseNote> = emptyList()
     private var structure = ""
     private var restFor: Map<String, Int> = emptyMap()
     private var previous: Map<String, List<GymSet>> = emptyMap()
     private var suggestion: Map<String, String> = emptyMap()
     private var routines: List<Routine> = emptyList()
     private var routineItems: List<RoutineItem> = emptyList()
+    private var recent: List<com.forge.app.gym.WorkoutSummary> = emptyList()
+    private var recentEx: List<WorkoutExercise> = emptyList()
 
     private val tick = object : Runnable {
         override fun run() {
@@ -101,16 +128,28 @@ class GymFragment : Fragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val c = requireContext()
+        tab = prefs.getInt("gym_tab", 0).coerceIn(0, 2)
         val (root, page) = Kit.page(c)
         page.addView(Kit.label(c, "Gym log", bottom = 0))
-        title = Kit.title(c, "Workouts").apply { id = R.id.tv_gym_title }
+        title = Kit.title(c, "Workouts", bottom = 10).apply { id = R.id.tv_gym_title }
         page.addView(title)
+        tabsBox = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(tabsBox)
         idle = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
         activeBox = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         page.addView(idle)
         page.addView(activeBox)
-        buildIdle(c)
+        trainBox = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        exploreBox = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        progressBox = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        idle.addView(trainBox)
+        idle.addView(exploreBox)
+        idle.addView(progressBox)
+        buildTrain(c)
+        buildExplore(c)
+        buildProgress(c)
         buildActive(c)
+        renderTabs()
         return root
     }
 
@@ -122,6 +161,7 @@ class GymFragment : Fragment() {
         dao.activeWorkout().asLiveData().observe(viewLifecycleOwner) { workout ->
             active = workout
             idle.visibility = if (workout == null) View.VISIBLE else View.GONE
+            tabsBox.visibility = if (workout == null) View.VISIBLE else View.GONE
             activeBox.visibility = if (workout == null) View.GONE else View.VISIBLE
             title.text = if (workout == null) "Workouts" else "Workout in progress"
             if (workout != null) {
@@ -133,13 +173,17 @@ class GymFragment : Fragment() {
                     dao.setsFor(workout.id).asLiveData().observe(viewLifecycleOwner) { list ->
                         if (active?.id == workout.id) onSets(list)
                     }
+                    dao.notesFor(workout.id).asLiveData().observe(viewLifecycleOwner) { list ->
+                        if (active?.id == workout.id) { notes = list; onSets(sets) }
+                    }
                 }
             } else {
                 setsObservedFor = -1L
                 clearRest()
             }
         }
-        dao.recentWorkouts(30).asLiveData().observe(viewLifecycleOwner) { renderHistory(it) }
+        dao.recentWorkouts(30).asLiveData().observe(viewLifecycleOwner) { recent = it; renderHistory() }
+        dao.recentExercises(30).asLiveData().observe(viewLifecycleOwner) { recentEx = it; renderHistory() }
         dao.bests(8).asLiveData().observe(viewLifecycleOwner) { renderBests(it) }
         dao.routines().asLiveData().observe(viewLifecycleOwner) { routines = it; renderRoutines() }
         dao.allRoutineItems().asLiveData().observe(viewLifecycleOwner) { routineItems = it; renderRoutines() }
@@ -160,43 +204,33 @@ class GymFragment : Fragment() {
         if (left > 1500) scheduleRestAlarm(requireContext(), left)
     }
 
-    // ═════════════════════════ idle screen ═════════════════════════
+    private fun renderTabs() {
+        val c = context ?: return
+        tabsBox.removeAllViews()
+        tabsBox.addView(GymKit.tabs(c, listOf("Train", "Exercises", "Progress"), tab,
+            listOf(R.id.tab_gym_train, R.id.tab_gym_explore, R.id.tab_gym_progress)) {
+            tab = it
+            prefs.edit().putInt("gym_tab", it).apply()
+            renderTabs()
+        })
+        trainBox.visibility = if (tab == 0) View.VISIBLE else View.GONE
+        exploreBox.visibility = if (tab == 1) View.VISIBLE else View.GONE
+        progressBox.visibility = if (tab == 2) View.VISIBLE else View.GONE
+    }
 
-    private fun buildIdle(c: Context) {
-        idle.addView(Kit.primary(c, "Start empty workout") { startWorkout(null) }.apply { id = R.id.btn_start_workout })
+    // ═════════════════════════ Train ═════════════════════════
+
+    private fun buildTrain(c: Context) {
+        trainBox.addView(Kit.primary(c, "Start empty workout") { startWorkout(null) }.apply { id = R.id.btn_start_workout })
         val (stats, values) = Kit.statsCard(c, "0" to "This week", "0" to "Sets", "–" to "Last trained")
         weekStats = values
-        idle.addView(stats)
-
-        idle.addView(sectionHead(c, "Routines", "New routine") { RoutineEditor.open(c, viewLifecycleOwner.lifecycleScope, null) })
+        trainBox.addView(stats)
+        trainBox.addView(sectionHead(c, "Routines", "New routine") { RoutineEditor.open(c, viewLifecycleOwner.lifecycleScope, null) })
         routinesBox = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; layoutParams = Kit.lp(bottom = Kit.dp(c, 6)) }
-        idle.addView(routinesBox)
-
-        idle.addView(Kit.label(c, "Muscle recovery"))
-        recoveryBox = Kit.card(c, bottom = 18)
-        idle.addView(recoveryBox)
-
-        idle.addView(Kit.label(c, "Body weight"))
-        weightBox = Kit.card(c, bottom = 18)
-        idle.addView(weightBox)
-
-        idle.addView(Kit.label(c, "Best lifts"))
-        bestsBox = Kit.card(c, bottom = 18).apply { setPadding(paddingLeft, Kit.dp(c, 8), paddingRight, Kit.dp(c, 8)) }
-        idle.addView(bestsBox)
-
-        val (library, _) = Kit.linkCard(c, "Exercise library", "${GymCatalogue.all(c).size} exercises with how-tos") {
-            ExerciseUi.pick(c, "Library") { ex -> ExerciseUi.show(c, viewLifecycleOwner.lifecycleScope, ex.name) }
-        }
-        idle.addView(library)
-        val (physique, _) = Kit.linkCard(c, "Physique check", "Progress photos and Hercules' read") {
-            com.forge.app.ui.physique.PhysiqueUi.open(c, viewLifecycleOwner.lifecycleScope)
-        }
-        idle.addView(physique.apply { (layoutParams as LinearLayout.LayoutParams).bottomMargin = Kit.dp(c, 18) })
-
-        idle.addView(Kit.label(c, "History"))
-        historyBox = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
-        idle.addView(historyBox)
-        idle.addView(credit(c))
+        trainBox.addView(routinesBox)
+        trainBox.addView(sectionHead(c, "Recent workouts", "See all") { tab = 2; prefs.edit().putInt("gym_tab", 2).apply(); renderTabs() })
+        recentBox = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        trainBox.addView(recentBox)
     }
 
     private fun sectionHead(c: Context, label: String, action: String, onAction: () -> Unit) = LinearLayout(c).apply {
@@ -214,11 +248,6 @@ class GymFragment : Fragment() {
         })
     }
 
-    private fun credit(c: Context) = Kit.quiet(c, "Exercises: Free Exercise DB (public domain) and ExerciseDB (MIT)") {
-        val text = try { c.assets.open("licenses/exercises.txt").bufferedReader().use { it.readText() } } catch (_: Exception) { "Licence text missing" }
-        AlertDialog.Builder(c, R.style.ForgeDialogTheme).setTitle("Exercise list").setMessage(text).setPositiveButton("Close", null).show()
-    }.apply { id = R.id.tv_gym_credit; setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.t_small)) }
-
     private fun renderRoutines() {
         val c = context ?: return
         if (!::routinesBox.isInitialized) return
@@ -233,11 +262,16 @@ class GymFragment : Fragment() {
                 gravity = Gravity.CENTER_VERTICAL
                 setOnClickListener { RoutineEditor.open(c, viewLifecycleOwner.lifecycleScope, r.id) }
             }
+            val regions = items.map { Muscles.regions(GymCatalogue.find(c, it.exercise), it.bodyPart).first }.flatten().toSet()
+            card.addView(MuscleMapView(c).apply { side = MuscleMapView.Side.AUTO; crop = null; show(regions) },
+                LinearLayout.LayoutParams(Kit.dp(c, 34), Kit.dp(c, 64)).apply { marginEnd = Kit.dp(c, 12) })
             val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
             col.addView(Kit.row(c, r.name))
             val groups = items.mapNotNull { GymCatalogue.find(c, it.exercise)?.group ?: it.bodyPart.ifBlank { null } }.distinct().take(4)
+            val supersets = items.filter { it.superset > 0 }.map { it.superset }.distinct().size
             col.addView(Kit.sub(c, "${items.size} exercise${if (items.size == 1) "" else "s"}" +
-                if (groups.isNotEmpty()) " · ${groups.joinToString(", ")}" else ""))
+                (if (groups.isNotEmpty()) " · ${groups.joinToString(", ")}" else "") +
+                (if (supersets > 0) " · $supersets superset${if (supersets == 1) "" else "s"}" else "")))
             card.addView(col, Kit.weight())
             card.addView(TextView(c).apply {
                 text = "Start"
@@ -247,46 +281,213 @@ class GymFragment : Fragment() {
                 setTypeface(typeface, Typeface.BOLD)
                 setBackgroundResource(R.drawable.bg_chip_on)
                 setPadding(Kit.dp(c, 16), Kit.dp(c, 8), Kit.dp(c, 16), Kit.dp(c, 8))
+                contentDescription = "Start ${r.name}"
                 setOnClickListener { startWorkout(r) }
             })
             routinesBox.addView(card)
         }
     }
 
-    private fun renderRecovery(list: List<SetWithDate>) {
+    private fun renderHistory() {
         val c = context ?: return
-        recoveryBox.removeAllViews()
-        val status = Muscles.recovery(list, { GymCatalogue.find(c, it) })
-        if (list.isEmpty()) {
-            recoveryBox.addView(Kit.sub(c, "Log a workout and this shows which muscles are fresh, recovering or worked hard."))
+        val weekStart = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            while (get(Calendar.DAY_OF_WEEK) != Calendar.MONDAY) add(Calendar.DAY_OF_YEAR, -1)
+        }.timeInMillis
+        val thisWeek = recent.filter { it.startedAt >= weekStart }
+        weekStats[0].text = thisWeek.size.toString()
+        weekStats[1].text = thisWeek.sumOf { it.sets }.toString()
+        weekStats[2].text = recent.firstOrNull()?.let { daysAgo(it.startedAt) } ?: "–"
+
+        recentBox.removeAllViews()
+        historyBox.removeAllViews()
+        if (recent.isEmpty()) {
+            recentBox.addView(Kit.sub(c, "No workouts yet. Start one when you get to the gym.").apply { setPadding(0, Kit.dp(c, 6), 0, Kit.dp(c, 12)) })
+            historyBox.addView(Kit.sub(c, "Finished workouts show up here.").apply { setPadding(0, Kit.dp(c, 6), 0, Kit.dp(c, 12)) })
             return
         }
-        status.chunked(2).forEach { pair ->
-            val row = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, Kit.dp(c, 5), 0, Kit.dp(c, 5)) }
-            pair.forEach { s ->
-                val color = when (s.state) {
-                    Muscles.State.WORKED -> Kit.RED
-                    Muscles.State.RECOVERING -> Kit.AMBER
-                    Muscles.State.FRESH -> Kit.GREEN
-                    Muscles.State.IDLE -> Kit.FG3
+        recent.take(3).forEach { recentBox.addView(historyCard(c, it)) }
+        recent.forEach { historyBox.addView(historyCard(c, it)) }
+    }
+
+    private fun historyCard(c: Context, w: com.forge.app.gym.WorkoutSummary): View {
+        val fmt = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
+        val minutes = (((w.endedAt ?: w.startedAt) - w.startedAt) / 60000).toInt()
+        val card = Kit.card(c, bottom = 8).apply {
+            setPadding(paddingLeft, Kit.dp(c, 12), paddingRight, Kit.dp(c, 12))
+            setOnClickListener { openWorkout(w.id) }
+        }
+        val top = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(Kit.twoColumn(c, w.name, "$minutes min", bold = true))
+        col.addView(Kit.sub(c, "${fmt.format(Date(w.startedAt))} · ${w.sets} set${if (w.sets == 1) "" else "s"} · ${Strength.kg(w.volume)}"))
+        top.addView(col, Kit.weight())
+        val ex = recentEx.filter { it.workoutId == w.id }
+        val levels = Muscles.heat(ex.flatMap { e -> List(e.sets) { e.exercise } }, { GymCatalogue.find(c, it) })
+        top.addView(MuscleMapView(c).apply { side = MuscleMapView.Side.BOTH; heat(levels) },
+            LinearLayout.LayoutParams(Kit.dp(c, 58), Kit.dp(c, 62)).apply { marginStart = Kit.dp(c, 8) })
+        card.addView(top)
+        if (ex.isNotEmpty()) {
+            val lines = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(0, Kit.dp(c, 6), 0, 0) }
+            ex.take(4).forEach { e ->
+                lines.addView(Kit.twoColumn(c, "${e.sets} × ${e.exercise}", if (e.best > 0) Strength.kg(e.best) else "").apply {
+                    setPadding(0, Kit.dp(c, 2), 0, Kit.dp(c, 2))
+                })
+            }
+            if (ex.size > 4) lines.addView(Kit.sub(c, "+ ${ex.size - 4} more"))
+            card.addView(lines)
+        }
+        return card
+    }
+
+    private fun openWorkout(id: Long) {
+        val c = requireContext()
+        val scope = viewLifecycleOwner.lifecycleScope
+        scope.launch { WorkoutReport.load(c, id)?.let { WorkoutReport.show(c, scope, it, justFinished = false) } }
+    }
+
+    // ═════════════════════════ Exercises ═════════════════════════
+
+    private val MUSCLE_TILES = listOf(
+        "Chest", "Biceps", "Triceps", "Back", "Shoulders", "Abs", "Quads", "Hamstrings", "Glutes",
+        "Calves", "Forearms", "Traps", "Lower back", "Hips", "Neck", "Cardio"
+    )
+
+    private fun buildExplore(c: Context) {
+        val search = Kit.input(c, "Search exercises…").apply { id = R.id.et_explore_search }
+        exploreBox.addView(search)
+        exploreResults = Kit.card(c, bottom = 18).apply { visibility = View.GONE; setPadding(paddingLeft, Kit.dp(c, 6), paddingRight, Kit.dp(c, 6)) }
+        exploreBox.addView(exploreResults)
+        exploreGrids = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        exploreBox.addView(exploreGrids)
+        val scope = lifecycleScope
+        val (byGroup, byKit) = GymCatalogue.counts(c)
+
+        exploreGrids.addView(Kit.label(c, "By muscle"))
+        exploreGrids.addView(GymKit.grid(c, MUSCLE_TILES.map { g ->
+            val map = MuscleMapView(c).apply {
+                if (g == "Cardio") {
+                    side = MuscleMapView.Side.FRONT
+                    heat(MuscleShapes.FRONT.keys.associateWith { 0.55f })
+                } else {
+                    side = MuscleMapView.Side.AUTO
+                    crop = MuscleMapView.cropFor(g)
+                    show(MuscleShapes.GROUPS[g].orEmpty().toSet())
                 }
+            }
+            GymKit.tile(c, map, if (g == "Quads") "Quadriceps" else g, "${byGroup[g] ?: 0} exercises") {
+                ExerciseUi.pick(c, g, group = g, browse = scope)
+            }.apply { id = if (g == "Chest") R.id.tile_muscle_chest else View.NO_ID }
+        }))
+
+        exploreGrids.addView(Kit.label(c, "By equipment"))
+        exploreGrids.addView(GymKit.grid(c, Equipment.ALL.map { k ->
+            val icon = FrameLayout(c).apply {
+                val pad = Kit.dp(c, 14)
+                setPadding(pad, pad, pad, pad)
+                addView(EquipmentIcon(c, k.key), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            }
+            GymKit.tile(c, icon, k.label, "${byKit[k.key] ?: 0} exercises") {
+                ExerciseUi.pick(c, k.label, equipment = k.key, browse = scope)
+            }
+        }))
+        val (physique, _) = Kit.linkCard(c, "Physique check", "Progress photos and Hercules' read") {
+            com.forge.app.ui.physique.PhysiqueUi.open(c, viewLifecycleOwner.lifecycleScope)
+        }
+        exploreGrids.addView(physique)
+        exploreGrids.addView(credit(c))
+
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val q = s?.toString()?.trim().orEmpty()
+                exploreResults.removeAllViews()
+                if (q.isEmpty()) {
+                    exploreResults.visibility = View.GONE
+                    exploreGrids.visibility = View.VISIBLE
+                    return
+                }
+                exploreGrids.visibility = View.GONE
+                exploreResults.visibility = View.VISIBLE
+                val found = GymCatalogue.search(c, q, limit = 40)
+                if (found.isEmpty()) exploreResults.addView(Kit.sub(c, "Nothing matches \"$q\"").apply { setPadding(0, Kit.dp(c, 8), 0, Kit.dp(c, 8)) })
+                found.forEach { ex -> exploreResults.addView(ExerciseUi.resultRow(c, ex) { ExerciseUi.show(c, scope, ex.name) }) }
+            }
+        })
+    }
+
+    private fun credit(c: Context) = Kit.quiet(c, "Exercises: Free Exercise DB (public domain) and ExerciseDB (MIT)") {
+        val text = try { c.assets.open("licenses/exercises.txt").bufferedReader().use { it.readText() } } catch (_: Exception) { "Licence text missing" }
+        AlertDialog.Builder(c, R.style.ForgeDialogTheme).setTitle("Exercise list").setMessage(text).setPositiveButton("Close", null).show()
+    }.apply { id = R.id.tv_gym_credit; setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.t_small)) }
+
+    // ═════════════════════════ Progress ═════════════════════════
+
+    private fun buildProgress(c: Context) {
+        progressBox.addView(Kit.label(c, "Muscle recovery"))
+        val card = Kit.card(c, bottom = 18)
+        recoveryMap = MuscleMapView(c).apply { id = R.id.mm_recovery; side = MuscleMapView.Side.BOTH; contentDescription = "Muscle recovery map" }
+        card.addView(recoveryMap, Kit.lp(h = Kit.dp(c, 250)))
+        val legend = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, Kit.dp(c, 10), 0, Kit.dp(c, 6)) }
+        listOf(recoveryColor(Muscles.State.WORKED) to "Worked hard", recoveryColor(Muscles.State.RECOVERING) to "Recovering", recoveryColor(Muscles.State.FRESH) to "Ready").forEach { (col, l) ->
+            legend.addView(Kit.dot(c, col, 9))
+            legend.addView(Kit.sub(c, l).apply { setPadding(0, 0, Kit.dp(c, 14), 0) })
+        }
+        card.addView(legend)
+        recoveryList = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        card.addView(recoveryList)
+        progressBox.addView(card)
+
+        progressBox.addView(Kit.label(c, "Best lifts"))
+        bestsBox = Kit.card(c, bottom = 18).apply { setPadding(paddingLeft, Kit.dp(c, 8), paddingRight, Kit.dp(c, 8)) }
+        progressBox.addView(bestsBox)
+
+        progressBox.addView(Kit.label(c, "Body weight"))
+        weightBox = Kit.card(c, bottom = 18)
+        progressBox.addView(weightBox)
+
+        progressBox.addView(Kit.label(c, "All workouts"))
+        historyBox = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        progressBox.addView(historyBox)
+    }
+
+    private fun recoveryColor(state: Muscles.State) = when (state) {
+        Muscles.State.WORKED -> Kit.RED
+        Muscles.State.RECOVERING -> 0xFFE0A030.toInt()
+        Muscles.State.FRESH -> 0xFF2EAD62.toInt()
+        Muscles.State.IDLE -> Kit.FG3
+    }
+
+    private fun renderRecovery(list: List<SetWithDate>) {
+        val c = context ?: return
+        val status = Muscles.recovery(list, { GymCatalogue.find(c, it) })
+        val colours = HashMap<String, Int>()
+        status.filter { it.state != Muscles.State.IDLE }.forEach { s ->
+            MuscleShapes.GROUPS[s.group].orEmpty().forEach { colours[it] = ColorUtils.blendARGB(recoveryColor(s.state), 0xFF262626.toInt(), 0.12f) }
+        }
+        recoveryMap.colors(colours)
+        recoveryList.removeAllViews()
+        if (list.isEmpty()) {
+            recoveryList.addView(Kit.sub(c, "Log a workout and the map shows which muscles are fresh, recovering or worked hard.").apply { gravity = Gravity.CENTER })
+            return
+        }
+        status.filter { it.state != Muscles.State.IDLE }.chunked(2).forEach { pair ->
+            val row = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, Kit.dp(c, 4), 0, Kit.dp(c, 4)) }
+            pair.forEach { s ->
                 val cell = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                cell.addView(Kit.dot(c, color))
+                cell.addView(Kit.dot(c, recoveryColor(s.state)))
                 val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
                 col.addView(Kit.body(c, s.group).apply { setTypeface(typeface, Typeface.BOLD) })
-                val sub = when (s.state) {
-                    Muscles.State.IDLE -> "Not this week"
-                    else -> "${s.state.label} · ${Strength.plain(s.hardSets)} set${if (s.hardSets == 1.0) "" else "s"}"
-                }
-                col.addView(Kit.sub(c, sub))
+                col.addView(Kit.sub(c, "${s.state.label} · ${Strength.plain(s.hardSets)} set${if (s.hardSets == 1.0) "" else "s"}"))
                 cell.addView(col)
                 row.addView(cell, Kit.weight())
             }
             if (pair.size == 1) row.addView(View(c), Kit.weight())
-            recoveryBox.addView(row)
+            recoveryList.addView(row)
         }
-        recoveryBox.addView(Kit.sub(c, "Last 7 days. Red: trained hard in the last 2 days. Amber: still recovering. Green: ready.", Kit.FG3)
-            .apply { setPadding(0, Kit.dp(c, 8), 0, 0) })
+        val idleGroups = status.filter { it.state == Muscles.State.IDLE }.map { it.group }
+        if (idleGroups.isNotEmpty()) recoveryList.addView(Kit.sub(c, "Not trained this week: ${idleGroups.joinToString(", ")}", Kit.FG3).apply { setPadding(0, Kit.dp(c, 8), 0, 0) })
     }
 
     private fun renderWeights(list: List<BodyWeight>) {
@@ -346,64 +547,13 @@ class GymFragment : Fragment() {
         }
     }
 
-    private fun renderHistory(workouts: List<WorkoutSummary>) {
-        val c = context ?: return
-        val weekStart = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-            while (get(Calendar.DAY_OF_WEEK) != Calendar.MONDAY) add(Calendar.DAY_OF_YEAR, -1)
-        }.timeInMillis
-        val thisWeek = workouts.filter { it.startedAt >= weekStart }
-        weekStats[0].text = thisWeek.size.toString()
-        weekStats[1].text = thisWeek.sumOf { it.sets }.toString()
-        weekStats[2].text = workouts.firstOrNull()?.let { daysAgo(it.startedAt) } ?: "–"
-
-        historyBox.removeAllViews()
-        if (workouts.isEmpty()) {
-            historyBox.addView(Kit.sub(c, "No workouts yet. Start one when you get to the gym.").apply { setPadding(0, Kit.dp(c, 6), 0, Kit.dp(c, 6)) })
-            return
-        }
-        val fmt = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
-        workouts.take(12).forEach { w ->
-            val minutes = (((w.endedAt ?: w.startedAt) - w.startedAt) / 60000).toInt()
-            val card = Kit.card(c, bottom = 8).apply {
-                setPadding(paddingLeft, Kit.dp(c, 12), paddingRight, Kit.dp(c, 12))
-                setOnClickListener { showWorkout(w) }
-            }
-            card.addView(Kit.twoColumn(c, w.name, "$minutes min", bold = true))
-            card.addView(Kit.sub(c, "${fmt.format(Date(w.startedAt))} · ${w.sets} set${if (w.sets == 1) "" else "s"} · ${Strength.kg(w.volume)}"))
-            historyBox.addView(card)
-        }
-    }
-
-    private fun showWorkout(w: WorkoutSummary) {
-        val c = requireContext()
-        viewLifecycleOwner.lifecycleScope.launch {
-            val list = withContext(Dispatchers.IO) { dao.setsForNow(w.id) }.filter { it.done == 1 }
-            val text = list.map { it.exercise }.distinct().joinToString("\n\n") { name ->
-                name + "\n" + list.filter { it.exercise == name }
-                    .joinToString("\n") { "  ${typeTag(it.setType)}${Strength.kg(it.weightKg)} × ${it.reps}" }
-            }.ifEmpty { "No sets" }
-            AlertDialog.Builder(c, R.style.ForgeDialogTheme)
-                .setTitle(w.name)
-                .setMessage(text)
-                .setPositiveButton("Close", null)
-                .setNeutralButton("Delete") { _, _ ->
-                    AlertDialog.Builder(c, R.style.ForgeDialogTheme)
-                        .setTitle("Delete this workout?")
-                        .setPositiveButton("Delete") { _, _ ->
-                            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { dao.deleteSetsFor(w.id); dao.deleteWorkout(w.id) }
-                        }
-                        .setNegativeButton("Keep", null)
-                        .show()
-                }
-                .show()
-        }
-    }
-
     // ═════════════════════════ workout screen ═════════════════════════
 
     private fun buildActive(c: Context) {
-        val head = Kit.card(c, background = R.drawable.bg_card_next, vertical = false).apply { gravity = Gravity.CENTER_VERTICAL }
+        val head = Kit.card(c, background = R.drawable.bg_card_next, vertical = false).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setOnClickListener { renameWorkout() }
+        }
         val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
         activeName = Kit.row(c, "").apply { id = R.id.tv_active_name }
         activeSummary = Kit.sub(c, "").apply { id = R.id.tv_active_summary }
@@ -414,9 +564,10 @@ class GymFragment : Fragment() {
         head.addView(activeTime)
         activeBox.addView(head)
 
-        restCard = Kit.card(c, vertical = false).apply { gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE }
+        restCard = Kit.card(c, vertical = false).apply { gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE; id = R.id.card_rest }
         val restCol = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
-        restCol.addView(Kit.label(c, "Rest", bottom = 0))
+        restLabel = Kit.label(c, "Rest", bottom = 0)
+        restCol.addView(restLabel)
         restTime = Kit.num(c, "0:00", Kit.GREEN).apply { typeface = Typeface.MONOSPACE }
         restCol.addView(restTime)
         restCard.addView(restCol, Kit.weight())
@@ -432,6 +583,13 @@ class GymFragment : Fragment() {
         activeBox.addView(Kit.quiet(c, "Discard workout") { confirmDiscard() }.apply { id = R.id.btn_discard_workout })
     }
 
+    private fun renameWorkout() {
+        val w = active ?: return
+        GymKit.editNote(requireContext(), "Workout name", w.name, "e.g. Push day") { name ->
+            if (name.isNotBlank()) viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { dao.updateWorkout(w.copy(name = name)) }
+        }
+    }
+
     private fun startWorkout(routine: Routine?) {
         val c = requireContext()
         val now = System.currentTimeMillis()
@@ -445,14 +603,19 @@ class GymFragment : Fragment() {
                     val last = dao.lastSession(item.exercise, id)
                     val ex = GymCatalogue.find(c, item.exercise)
                     val next = Strength.suggestion(last, item.repsLow, item.repsHigh, ex?.equipment ?: "")
+                    val work = last.filter { it.setType != "warmup" }
                     repeat(item.sets) { s ->
-                        val prev = last.filter { it.setType != "warmup" }.getOrNull(s)
+                        val prev = work.getOrNull(s)
                         dao.insertSet(GymSet(
                             workoutId = id, exercise = item.exercise, bodyPart = ex?.group ?: item.bodyPart,
                             weightKg = next?.first ?: prev?.weightKg ?: 0.0,
                             reps = next?.second ?: prev?.reps ?: item.repsLow,
-                            done = 0, position = i
+                            setType = prev?.setType?.takeIf { it != "normal" } ?: "normal",
+                            done = 0, position = i, superset = item.superset
                         ))
+                    }
+                    if (item.notes.isNotBlank() && dao.pinnedNote(item.exercise) == null) {
+                        ExerciseUi.saveNote(c, item.exercise, null, item.notes)
                     }
                 }
             }
@@ -464,14 +627,25 @@ class GymFragment : Fragment() {
         restFor = withContext(Dispatchers.IO) { dao.routineItems(rid) }.associate { it.exercise to it.restSec }
     }
 
+    private fun restSeconds(exercise: String): Int = prefs.getInt("gym_rest_$exercise", restFor[exercise] ?: 90)
+
+    /** Exercise names in workout order. */
+    private fun order(list: List<GymSet> = sets): List<String> {
+        val by = list.groupBy { it.exercise }
+        return by.keys.sortedBy { n -> by[n]!!.minOf { it.position } }
+    }
+
+    private fun supersetOf(name: String): Int = sets.filter { it.exercise == name }.maxOfOrNull { it.superset } ?: 0
+
     private fun onSets(list: List<GymSet>) {
         sets = list
         val done = list.filter { it.done == 1 }
-        val names = list.map { it.exercise }.distinct()
+        val names = order(list)
         val volume = done.sumOf { it.weightKg * it.reps }
         activeSummary.text = if (list.isEmpty()) "Add your first exercise"
         else "${names.size} exercise${if (names.size == 1) "" else "s"} · ${done.size}/${list.size} sets · ${Strength.kg(volume)}"
-        val key = list.joinToString("|") { "${it.id}:${it.done}:${it.setType}:${it.exercise}" }
+        val key = list.joinToString("|") { "${it.id}:${it.done}:${it.setType}:${it.exercise}:${it.superset}:${it.position}:${it.rpe}" } +
+            "#" + notes.joinToString("|") { "${it.id}:${it.text}" }
         if (key == structure) return
         structure = key
         val workout = active ?: return
@@ -496,44 +670,112 @@ class GymFragment : Fragment() {
         }
     }
 
+    private val SUPERSET_COLOURS = listOf(Kit.RED, 0xFF64B5F6.toInt(), 0xFFB388FF.toInt(), 0xFF4DB6AC.toInt(), 0xFFFFB300.toInt())
+
     private fun renderExercises() {
         val c = context ?: return
         exercisesBox.removeAllViews()
         val byExercise = sets.groupBy { it.exercise }
-        byExercise.keys.sortedBy { n -> byExercise[n]!!.minOf { it.position } }.forEach { name ->
-            exercisesBox.addView(exerciseCard(c, name, byExercise[name]!!))
+        val names = order()
+        var i = 0
+        var letter = 0
+        while (i < names.size) {
+            val group = supersetOf(names[i])
+            if (group <= 0) {
+                exercisesBox.addView(exerciseCard(c, names[i], byExercise[names[i]]!!, null, Kit.FG))
+                i++
+                continue
+            }
+            val members = mutableListOf<String>()
+            while (i < names.size && supersetOf(names[i]) == group) { members.add(names[i]); i++ }
+            val tag = ('A' + letter).toString()
+            val colour = SUPERSET_COLOURS[letter % SUPERSET_COLOURS.size]
+            letter++
+            if (members.size == 1) {
+                exercisesBox.addView(exerciseCard(c, members[0], byExercise[members[0]]!!, null, Kit.FG))
+                continue
+            }
+            val wrap = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; layoutParams = Kit.lp(bottom = Kit.dp(c, 4)) }
+            wrap.addView(Kit.label(c, "Superset $tag · one after another, then rest", bottom = 6).apply { setTextColor(colour) })
+            val row = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(View(c).apply {
+                background = android.graphics.drawable.GradientDrawable().apply { setColor(colour); cornerRadius = Kit.dpf(c, 2f) }
+            }, LinearLayout.LayoutParams(Kit.dp(c, 3), ViewGroup.LayoutParams.MATCH_PARENT).apply { marginEnd = Kit.dp(c, 8); bottomMargin = Kit.dp(c, 10) })
+            val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+            members.forEachIndexed { j, n -> col.addView(exerciseCard(c, n, byExercise[n]!!, "$tag${j + 1}", colour)) }
+            row.addView(col, Kit.weight())
+            wrap.addView(row)
+            exercisesBox.addView(wrap)
         }
     }
 
-    private fun exerciseCard(c: Context, name: String, list: List<GymSet>): View {
+    private fun exerciseCard(c: Context, name: String, list: List<GymSet>, tag: String?, tagColour: Int): View {
+        val workout = active
+        val ex = GymCatalogue.find(c, name)
         val card = Kit.card(c, bottom = 10)
         val head = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(Kit.row(c, name).apply {
+        head.addView(GymKit.thumb(c, ex, name, 40).apply { setOnClickListener { ExerciseUi.show(c, viewLifecycleOwner.lifecycleScope, name) } })
+        val titleCol = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
             setOnClickListener { ExerciseUi.show(c, viewLifecycleOwner.lifecycleScope, name) }
-        }, Kit.weight())
+        }
+        titleCol.addView(Kit.row(c, name))
+        val sub = listOfNotNull(tag?.let { "Superset $it" }, ex?.group, ex?.equipment?.ifBlank { null }).joinToString(" · ")
+        if (sub.isNotBlank()) titleCol.addView(Kit.sub(c, sub, if (tag != null) tagColour else Kit.FG2))
+        head.addView(titleCol, Kit.weight())
         head.addView(TextView(c).apply {
             text = "•••"
             setTextColor(Kit.FG2)
-            setPadding(Kit.dp(c, 12), Kit.dp(c, 4), 0, Kit.dp(c, 4))
+            setPadding(Kit.dp(c, 12), Kit.dp(c, 8), 0, Kit.dp(c, 8))
             contentDescription = "More for $name"
             setOnClickListener { exerciseMenu(name) }
         })
         card.addView(head)
+
+        notes.firstOrNull { it.exercise == name && it.workoutId == null }?.let { n ->
+            card.addView(Kit.sub(c, "Pinned: ${n.text}", Kit.AMBER).apply {
+                setPadding(0, Kit.dp(c, 8), 0, 0)
+                setOnClickListener { editNote(name, pinned = true) }
+            })
+        }
+        notes.firstOrNull { it.exercise == name && workout != null && it.workoutId == workout.id }?.let { n ->
+            card.addView(Kit.sub(c, "“${n.text}”", Kit.SOFT).apply {
+                setPadding(0, Kit.dp(c, 6), 0, 0)
+                setOnClickListener { editNote(name, pinned = false) }
+            })
+        }
+
         val last = previous[name].orEmpty()
         val hint = buildString {
             if (last.isNotEmpty()) append("Last time: " + last.filter { it.setType != "warmup" }.take(4).joinToString(", ") { "${Strength.plain(it.weightKg)}×${it.reps}" })
             suggestion[name]?.let { if (isNotEmpty()) append(" · "); append(it) }
             if (isEmpty()) append("First time logging this one")
         }
-        card.addView(Kit.sub(c, hint).apply { setPadding(0, Kit.dp(c, 2), 0, Kit.dp(c, 8)) })
+        card.addView(Kit.sub(c, hint).apply { setPadding(0, Kit.dp(c, 8), 0, Kit.dp(c, 6)) })
+
+        val tools = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, Kit.dp(c, 8)) }
+        val rest = restSeconds(name)
+        tools.addView(Kit.chip(c, if (rest == 0) "Rest off" else "Rest ${GymKit.mmss(rest)}", false) { pickRest(name) }.apply { id = R.id.chip_rest })
+        val kind = Equipment.of(ex?.equipment ?: "").key
+        if (kind == "barbell" || kind == "smith" || kind == "ezbar") {
+            tools.addView(Kit.chip(c, "Plates", false) {
+                GymKit.plateCalculator(c, list.maxOfOrNull { it.weightKg } ?: 0.0)
+            }.apply { id = R.id.chip_plates })
+        }
+        card.addView(tools)
 
         card.addView(setHeader(c))
         var number = 0
         val work = last.filter { it.setType != "warmup" }
         list.forEach { s ->
-            val label = if (s.setType == "warmup") "W" else { number++; if (s.setType == "drop") "D" else if (s.setType == "failure") "F" else "$number" }
-            val prev = if (s.setType == "warmup") null else work.getOrNull(number - 1)
-            card.addView(setRow(c, s, label, prev))
+            val t = SetTypes.of(s.setType)
+            val label = when (t.key) {
+                "warmup" -> "W"
+                "normal" -> { number++; "$number" }
+                else -> { number++; t.short }
+            }
+            val prev = if (t.key == "warmup") last.firstOrNull { it.setType == "warmup" } else work.getOrNull(number - 1)
+            card.addView(setRow(c, s, label, t.color, prev))
         }
         card.addView(Kit.accent(c, "Add set") { addSet(name, list.last()) }.apply {
             (layoutParams as LinearLayout.LayoutParams).apply { topMargin = Kit.dp(c, 8); bottomMargin = 0 }
@@ -546,13 +788,14 @@ class GymFragment : Fragment() {
         setPadding(0, 0, 0, Kit.dp(c, 4))
         fun h(t: String, w: Int, weight: Float = 0f, center: Boolean = true) = addView(
             Kit.label(c, t, bottom = 0).apply { if (center) gravity = Gravity.CENTER },
-            if (weight > 0) Kit.weight(weight) else LinearLayout.LayoutParams(Kit.dp(c, w), ViewGroup.LayoutParams.WRAP_CONTENT)
+            if (weight > 0) Kit.weight(weight) else LinearLayout.LayoutParams(Kit.dp(c, w), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = Kit.dp(c, 4) }
         )
         h("Set", 34)
         h("Previous", 0, 1f, center = false)
-        h("Kg", 72)
-        h("Reps", 60)
-        h("", 44)
+        h("Kg", 60)
+        h("Reps", 48)
+        h("RPE", 38)
+        h("", 36)
     }
 
     private fun cell(c: Context, value: String, hint: String, decimal: Boolean) = EditText(c).apply {
@@ -567,27 +810,27 @@ class GymFragment : Fragment() {
         setHintTextColor(Kit.FG3)
         setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.t_body))
         setBackgroundResource(R.drawable.bg_chip)
-        setPadding(Kit.dp(c, 4), Kit.dp(c, 8), Kit.dp(c, 4), Kit.dp(c, 8))
+        setPadding(Kit.dp(c, 2), Kit.dp(c, 8), Kit.dp(c, 2), Kit.dp(c, 8))
         setSelectAllOnFocus(true)
     }
 
-    private fun setRow(c: Context, s: GymSet, label: String, prev: GymSet?): View {
+    private fun setRow(c: Context, s: GymSet, label: String, typeColour: Int, prev: GymSet?): View {
         val row = LinearLayout(c).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, Kit.dp(c, 3), 0, Kit.dp(c, 3))
             if (s.done == 1) setBackgroundColor(0x1400E676)
         }
-        val typeColor = when (s.setType) { "warmup" -> Kit.AMBER; "drop" -> Kit.BLUE; "failure" -> Kit.RED_TEXT; else -> Kit.FG }
-        row.addView(Kit.mono(c, label, typeColor).apply {
-            gravity = Gravity.CENTER
-            setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
-            setPadding(0, Kit.dp(c, 10), 0, Kit.dp(c, 10))
-            contentDescription = "Set type, tap to change"
-            setOnClickListener { cycleType(s) }
-        }, LinearLayout.LayoutParams(Kit.dp(c, 34), ViewGroup.LayoutParams.WRAP_CONTENT))
+        row.addView(GymKit.badge(c, label, typeColour).apply {
+            id = R.id.btn_set_type
+            contentDescription = "${SetTypes.of(s.setType).label}, tap to change"
+            setOnClickListener {
+                GymKit.pickType(c, s.setType) { t -> viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { dao.setType(s.id, t) } }
+            }
+        }, LinearLayout.LayoutParams(Kit.dp(c, 34), Kit.dp(c, 34)).apply { marginEnd = Kit.dp(c, 4) })
         row.addView(Kit.mono(c, prev?.let { "${Strength.plain(it.weightKg)}×${it.reps}" } ?: "—", Kit.FG2).apply {
-            setPadding(Kit.dp(c, 6), 0, 0, 0)
+            setPadding(Kit.dp(c, 4), 0, 0, 0)
+            maxLines = 1
             setOnClickListener {
                 if (prev != null && s.done == 0) {
                     viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { dao.setValues(s.id, prev.weightKg, prev.reps) }
@@ -597,8 +840,8 @@ class GymFragment : Fragment() {
         }, Kit.weight())
         val kg = cell(c, if (s.weightKg > 0 || s.done == 1) Strength.plain(s.weightKg) else "", "kg", true).apply { id = R.id.et_set_kg }
         val reps = cell(c, if (s.reps > 0) s.reps.toString() else "", "reps", false).apply { id = R.id.et_set_reps }
-        row.addView(kg, LinearLayout.LayoutParams(Kit.dp(c, 66), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = Kit.dp(c, 6) })
-        row.addView(reps, LinearLayout.LayoutParams(Kit.dp(c, 54), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = Kit.dp(c, 6) })
+        row.addView(kg, LinearLayout.LayoutParams(Kit.dp(c, 60), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = Kit.dp(c, 4) })
+        row.addView(reps, LinearLayout.LayoutParams(Kit.dp(c, 48), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = Kit.dp(c, 4) })
         val save = {
             val w = kg.text.toString().replace(',', '.').toDoubleOrNull() ?: 0.0
             val r = reps.text.toString().toIntOrNull() ?: 0
@@ -608,17 +851,55 @@ class GymFragment : Fragment() {
         }
         kg.setOnFocusChangeListener { _, has -> if (!has) save() }
         reps.setOnFocusChangeListener { _, has -> if (!has) save() }
+        // Save as you type too, so a redraw (changing the set type, a note) never loses what's typed
+        var written = s.weightKg to s.reps
+        val watcher = object : TextWatcher {
+            override fun beforeTextChanged(t: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(t: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(e: Editable?) {
+                val now = (kg.text.toString().replace(',', '.').toDoubleOrNull() ?: 0.0) to (reps.text.toString().toIntOrNull() ?: 0)
+                if (now != written) {
+                    written = now
+                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { dao.setValues(s.id, now.first, now.second) }
+                }
+            }
+        }
+        kg.addTextChangedListener(watcher)
+        reps.addTextChangedListener(watcher)
+        kg.setOnLongClickListener {
+            val w = kg.text.toString().replace(',', '.').toDoubleOrNull() ?: 0.0
+            GymKit.plateCalculator(c, w) { loaded ->
+                kg.setText(Strength.plain(loaded))
+                val r = reps.text.toString().toIntOrNull() ?: 0
+                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { dao.setValues(s.id, loaded, r) }
+            }
+            true
+        }
+        row.addView(TextView(c).apply {
+            id = R.id.btn_set_rpe
+            text = if (s.rpe > 0) Strength.plain(s.rpe) else "–"
+            gravity = Gravity.CENTER
+            typeface = Typeface.MONOSPACE
+            setTextColor(if (s.rpe > 0) Kit.FG else Kit.FG3)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.t_small))
+            setBackgroundResource(R.drawable.bg_chip)
+            setPadding(0, Kit.dp(c, 9), 0, Kit.dp(c, 9))
+            contentDescription = if (s.rpe > 0) "RPE ${Strength.plain(s.rpe)}, tap to change" else "Add RPE"
+            setOnClickListener {
+                GymKit.pickRpe(c, s.rpe) { v -> viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { dao.setRpe(s.id, v) } }
+            }
+        }, LinearLayout.LayoutParams(Kit.dp(c, 38), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = Kit.dp(c, 2) })
         row.addView(ImageView(c).apply {
             id = R.id.btn_set_done
             setImageResource(if (s.done == 1) R.drawable.check_circle_done else R.drawable.check_circle_empty)
-            contentDescription = if (s.done == 1) "Done" else "Mark set done"
-            setPadding(Kit.dp(c, 8), Kit.dp(c, 8), Kit.dp(c, 8), Kit.dp(c, 8))
+            contentDescription = if (s.done == 1) "Set done" else "Mark set done"
+            setPadding(Kit.dp(c, 6), Kit.dp(c, 6), Kit.dp(c, 6), Kit.dp(c, 6))
             setOnClickListener {
                 val w = kg.text.toString().replace(',', '.').toDoubleOrNull() ?: 0.0
                 val r = reps.text.toString().toIntOrNull() ?: 0
                 toggleDone(s, w, r)
             }
-        }, LinearLayout.LayoutParams(Kit.dp(c, 44), Kit.dp(c, 44)))
+        }, LinearLayout.LayoutParams(Kit.dp(c, 38), Kit.dp(c, 38)))
         row.setOnLongClickListener {
             AlertDialog.Builder(c, R.style.ForgeDialogTheme)
                 .setTitle("Delete this set?")
@@ -638,6 +919,7 @@ class GymFragment : Fragment() {
         }
         if (reps <= 0) { Toast.makeText(c, "Enter the reps for this set", Toast.LENGTH_SHORT).show(); return }
         val workout = active ?: return
+        activity?.currentFocus?.clearFocus()
         viewLifecycleOwner.lifecycleScope.launch {
             val best = withContext(Dispatchers.IO) {
                 val b = dao.bestWeightBefore(s.exercise, workout.id)
@@ -647,23 +929,30 @@ class GymFragment : Fragment() {
             if (best > 0 && weight > best && s.setType != "warmup") {
                 Toast.makeText(c, "New best on ${s.exercise}: ${Strength.kg(weight)}", Toast.LENGTH_LONG).show()
             }
-            if (s.setType != "warmup") startRest(restFor[s.exercise] ?: 90)
+            if (s.setType == "warmup") return@launch
+            // In a superset, go straight to the next exercise; rest after the last one
+            val group = supersetOf(s.exercise)
+            if (group > 0) {
+                val members = order().filter { supersetOf(it) == group }
+                val at = members.indexOf(s.exercise)
+                if (at in 0 until members.size - 1) {
+                    clearRest()
+                    Toast.makeText(c, "Superset: now ${members[at + 1]}", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+            }
+            if (s.setType == "drop") return@launch // drop sets go straight on
+            startRest(restSeconds(s.exercise), s.exercise)
         }
-    }
-
-    private fun cycleType(s: GymSet) {
-        val next = when (s.setType) { "normal" -> "warmup"; "warmup" -> "drop"; "drop" -> "failure"; else -> "normal" }
-        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { dao.setType(s.id, next) }
-        Toast.makeText(requireContext(), when (next) {
-            "warmup" -> "Warm-up set (W)"; "drop" -> "Drop set (D)"; "failure" -> "Set to failure (F)"; else -> "Working set"
-        }, Toast.LENGTH_SHORT).show()
     }
 
     private fun addSet(name: String, after: GymSet) {
         val workout = active ?: return
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val type = when (after.setType) { "top", "backoff" -> "backoff"; "warmup" -> "normal"; else -> after.setType.takeIf { it == "drop" } ?: "normal" }
             dao.insertSet(GymSet(workoutId = workout.id, exercise = name, bodyPart = after.bodyPart,
-                weightKg = after.weightKg, reps = after.reps, done = 0, position = after.position))
+                weightKg = after.weightKg, reps = after.reps, done = 0, position = after.position,
+                setType = type, superset = after.superset))
         }
     }
 
@@ -672,36 +961,121 @@ class GymFragment : Fragment() {
         val workout = active ?: return
         ExerciseUi.pick(c, "Add exercise") { ex ->
             viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                val last = dao.lastSession(ex.name, workout.id).filter { it.setType != "warmup" }
+                val last = dao.lastSession(ex.name, workout.id)
+                val work = last.filter { it.setType != "warmup" }
                 val pos = dao.maxPosition(workout.id) + 1
-                val first = last.firstOrNull()
-                repeat(maxOf(1, minOf(last.size, 4))) { i ->
-                    val p = last.getOrNull(i) ?: first
+                val first = work.firstOrNull()
+                repeat(maxOf(1, minOf(work.size, 5))) { i ->
+                    val p = work.getOrNull(i) ?: first
                     dao.insertSet(GymSet(workoutId = workout.id, exercise = ex.name, bodyPart = ex.group,
-                        weightKg = p?.weightKg ?: 0.0, reps = p?.reps ?: 0, done = 0, position = pos))
+                        weightKg = p?.weightKg ?: 0.0, reps = p?.reps ?: 0, done = 0, position = pos,
+                        setType = p?.setType?.takeIf { it != "warmup" } ?: "normal"))
                 }
             }
+        }
+    }
+
+    private fun editNote(name: String, pinned: Boolean) {
+        val c = requireContext()
+        val workout = active ?: return
+        val current = notes.firstOrNull { it.exercise == name && (if (pinned) it.workoutId == null else it.workoutId == workout.id) }?.text ?: ""
+        GymKit.editNote(c, if (pinned) "Pinned note" else "Note for today", current,
+            if (pinned) "Shows every time, e.g. seat on 4" else "How it went, e.g. left shoulder tight") { text ->
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { ExerciseUi.saveNote(c, name, if (pinned) null else workout.id, text) }
+        }
+    }
+
+    private fun pickRest(name: String) {
+        val c = requireContext()
+        val options = listOf(0, 30, 45, 60, 90, 120, 150, 180, 240, 300)
+        val current = restSeconds(name)
+        AlertDialog.Builder(c, R.style.ForgeDialogTheme)
+            .setTitle("Rest after $name")
+            .setItems(options.map { (if (it == 0) "Off" else GymKit.mmss(it)) + if (it == current) "  ✓" else "" }.toTypedArray()) { _, which ->
+                prefs.edit().putInt("gym_rest_$name", options[which]).apply()
+                structure = ""
+                onSets(sets)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /** Rewrites exercise order; [names] is the new order. */
+    private fun reorder(names: List<String>) {
+        val workout = active ?: return
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            names.forEachIndexed { i, n -> dao.setPosition(workout.id, n, i) }
+        }
+    }
+
+    private fun linkSuperset(name: String) {
+        val c = requireContext()
+        val workout = active ?: return
+        val names = order()
+        val others = names.filter { it != name }
+        if (others.isEmpty()) { Toast.makeText(c, "Add another exercise first", Toast.LENGTH_SHORT).show(); return }
+        AlertDialog.Builder(c, R.style.ForgeDialogTheme)
+            .setTitle("Superset $name with")
+            .setItems(others.toTypedArray()) { _, which ->
+                val other = others[which]
+                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                    val group = supersetOf(other).takeIf { it > 0 } ?: supersetOf(name).takeIf { it > 0 } ?: (dao.maxSuperset(workout.id) + 1)
+                    dao.setSuperset(workout.id, name, group)
+                    dao.setSuperset(workout.id, other, group)
+                    // Keep the superset together: this exercise goes right after the last one in it
+                    val newOrder = names.toMutableList()
+                    newOrder.remove(name)
+                    val lastMember = newOrder.indexOfLast { it == other || supersetOf(it) == group }
+                    newOrder.add(lastMember + 1, name)
+                    newOrder.forEachIndexed { i, n -> dao.setPosition(workout.id, n, i) }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun unlinkSuperset(name: String) {
+        val workout = active ?: return
+        val group = supersetOf(name)
+        val rest = order().filter { it != name && supersetOf(it) == group }
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            dao.setSuperset(workout.id, name, 0)
+            if (rest.size == 1) dao.setSuperset(workout.id, rest[0], 0)
         }
     }
 
     private fun exerciseMenu(name: String) {
         val c = requireContext()
         val workout = active ?: return
-        AlertDialog.Builder(c, R.style.ForgeDialogTheme)
-            .setTitle(name)
-            .setItems(arrayOf("How to do it", "Swap for a variation", "Remove from workout")) { _, which ->
-                when (which) {
-                    0 -> ExerciseUi.show(c, viewLifecycleOwner.lifecycleScope, name)
-                    1 -> {
-                        val ex = GymCatalogue.find(c, name)
-                        val vars = if (ex != null) GymCatalogue.variations(c, ex, 15) else emptyList()
-                        ExerciseUi.pick(c, "Swap $name", vars, "Same muscle") { to ->
-                            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { dao.renameExercise(workout.id, name, to.name, to.group) }
-                        }
-                    }
-                    2 -> viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { dao.deleteExerciseFrom(workout.id, name) }
+        val names = order()
+        val at = names.indexOf(name)
+        val inSuperset = supersetOf(name) > 0
+        val hasNote = notes.any { it.exercise == name && it.workoutId == workout.id }
+        val hasPin = notes.any { it.exercise == name && it.workoutId == null }
+        val actions = mutableListOf<Pair<String, () -> Unit>>()
+        fun item(label: String, run: () -> Unit) { actions.add(label to run) }
+        item("Exercise page") { ExerciseUi.show(c, viewLifecycleOwner.lifecycleScope, name) }
+        item(if (hasNote) "Edit today's note" else "Add a note") { editNote(name, pinned = false) }
+        item(if (hasPin) "Edit pinned note" else "Pin a note") { editNote(name, pinned = true) }
+        if (inSuperset) item("Remove from superset") { unlinkSuperset(name) } else item("Superset with…") { linkSuperset(name) }
+        item("Rest timer") { pickRest(name) }
+        item("Plate calculator") { GymKit.plateCalculator(c, sets.filter { it.exercise == name }.maxOfOrNull { it.weightKg } ?: 0.0) }
+        if (at > 0) item("Move up") { reorder(names.toMutableList().apply { add(at - 1, removeAt(at)) }) }
+        if (at in 0 until names.size - 1) item("Move down") { reorder(names.toMutableList().apply { add(at + 1, removeAt(at)) }) }
+        item("Swap for a variation") {
+            val ex = GymCatalogue.find(c, name)
+            val vars = if (ex != null) GymCatalogue.variations(c, ex, 15) else emptyList()
+            ExerciseUi.pick(c, "Swap $name", vars, "Same muscle") { to ->
+                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                    dao.renameExercise(workout.id, name, to.name, to.group)
+                    dao.renameNotes(workout.id, name, to.name)
                 }
             }
+        }
+        item("Remove from workout") { viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { dao.deleteExerciseFrom(workout.id, name) } }
+        AlertDialog.Builder(c, R.style.ForgeDialogTheme)
+            .setTitle(name)
+            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
             .show()
     }
 
@@ -735,21 +1109,12 @@ class GymFragment : Fragment() {
         }
         clearRest()
         val ticked = tickGymLabor()
-        val minutes = ((System.currentTimeMillis() - workout.startedAt) / 60000).toInt()
-        val volume = done.sumOf { it.weightKg * it.reps }
-        val message = buildString {
-            append("$minutes min · ${done.size} set${if (done.size == 1) "" else "s"} · ${Strength.kg(volume)} lifted")
-            if (prs.isNotEmpty()) {
-                append("\n\nNew records\n")
-                prs.forEach { append("• ${it.exercise}: ${it.kind.lowercase()} ${it.value}\n") }
-            }
-            if (ticked != null) append("\nTicked \"${ticked.first}\"" + if (ticked.second > 0) " · +${ticked.second} XP" else "")
-        }
-        AlertDialog.Builder(c, R.style.ForgeDialogTheme)
-            .setTitle(if (prs.isNotEmpty()) "Workout saved. New records!" else "Workout saved")
-            .setMessage(message.trim())
-            .setPositiveButton("Nice", null)
-            .show()
+        val extra = ticked?.let { "Ticked \"${it.first}\"" + if (it.second > 0) " · +${it.second} XP" else "" }
+        val data = WorkoutReport.load(c, workout.id, prs) ?: return
+        tab = 0
+        prefs.edit().putInt("gym_tab", 0).apply()
+        renderTabs()
+        WorkoutReport.show(c, viewLifecycleOwner.lifecycleScope, data, justFinished = true, extra = extra)
     }
 
     /** Ticks today's gym or exercise labor, if there is one still open. Returns its name and XP. */
@@ -773,6 +1138,7 @@ class GymFragment : Fragment() {
             .setPositiveButton("Discard") { _, _ ->
                 viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                     dao.deleteSetsFor(workout.id)
+                    dao.deleteNotesFor(workout.id)
                     dao.deleteWorkout(workout.id)
                 }
                 clearRest()
@@ -790,9 +1156,10 @@ class GymFragment : Fragment() {
         else String.format("%02d:%02d", seconds / 60, seconds % 60)
     }
 
-    private fun startRest(seconds: Int) {
+    private fun startRest(seconds: Int, after: String) {
         if (seconds <= 0) return
         setRestUntil(requireContext(), System.currentTimeMillis() + seconds * 1000L)
+        restLabel.text = "Rest · after $after"
         updateRest()
     }
 
@@ -834,8 +1201,6 @@ class GymFragment : Fragment() {
     }
 
     // ═════════════════════════ helpers ═════════════════════════
-
-    private fun typeTag(t: String) = when (t) { "warmup" -> "W  "; "drop" -> "D  "; "failure" -> "F  "; else -> "" }
 
     private fun daysAgo(time: Long): String {
         val start = Calendar.getInstance().apply {
