@@ -488,6 +488,14 @@
                                         android:text="Walked away" />
                                 </LinearLayout>
                             </LinearLayout>
+                            <TextView
+                                android:id="@+id/tv_distraction_live"
+                                style="@style/Forge.Sub"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:visibility="gone"
+                                android:text="Watching now · last nudge 11:52, pill over Instagram" />
                             <LinearLayout
                                 android:id="@+id/ll_distraction_apps"
                                 android:layout_width="match_parent"

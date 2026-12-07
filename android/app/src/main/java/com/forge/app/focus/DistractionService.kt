@@ -43,6 +43,8 @@ class DistractionService : Service() {
 
         private const val POLL_MS = 3000L
         private const val FLUSH_EVERY_POLLS = 5
+        /** A quick trip out (a share sheet, a reply in WhatsApp, the camera) doesn't restart the count. */
+        private const val STREAK_GRACE_SECONDS = 90
 
         fun start(context: Context) {
             if (!Distraction.isEnabled(context) || !Distraction.hasUsageAccess(context)) return
@@ -68,6 +70,8 @@ class DistractionService : Service() {
     private lateinit var notifications: NotificationManager
 
     private var currentPkg: String? = null
+    private var currentClass: String? = null
+    private var awaySeconds = 0
     private var lastQueryAt = 0L
     private var streakPkg: String? = null
     private var streakSeconds = 0
@@ -135,8 +139,17 @@ class DistractionService : Service() {
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             when (event.eventType) {
-                1 -> currentPkg = event.packageName // ACTIVITY_RESUMED / MOVE_TO_FOREGROUND
-                2 -> if (event.packageName == currentPkg) currentPkg = null // ACTIVITY_PAUSED
+                1 -> { // ACTIVITY_RESUMED / MOVE_TO_FOREGROUND
+                    currentPkg = event.packageName
+                    currentClass = event.className
+                }
+                // ACTIVITY_PAUSED: only the screen that's actually in front leaving counts. Moving between an
+                // app's own screens (Instagram's reels, DMs, camera) can log the old screen's pause after the
+                // new one's resume, which used to make the app look closed and restart the count every time.
+                2 -> if (event.packageName == currentPkg && (currentClass == null || event.className == currentClass)) {
+                    currentPkg = null
+                    currentClass = null
+                }
             }
         }
         lastQueryAt = now
@@ -167,14 +180,21 @@ class DistractionService : Service() {
                 stopsInStreak = 0
                 sinceNudgeSeconds = Int.MAX_VALUE / 2
             }
+            awaySeconds = 0
             streakSeconds += seconds
             sinceNudgeSeconds += seconds
             maybeNudge(pkg)
-        } else {
-            if (streakPkg != null) notifications.cancel(NOTIF_NUDGE)
-            streakPkg = null
-            streakSeconds = 0
+        } else if (streakPkg != null) {
+            awaySeconds += seconds
+            if (awaySeconds >= STREAK_GRACE_SECONDS) {
+                notifications.cancel(NOTIF_NUDGE)
+                streakPkg = null
+                streakSeconds = 0
+            }
         }
+        Distraction.lastTickAt = System.currentTimeMillis()
+        Distraction.streakLabel = streakPkg?.let { Distraction.label(this, it) }
+        Distraction.streakSeconds = streakSeconds
 
         polls++
         if (polls % FLUSH_EVERY_POLLS == 0) flush()
@@ -218,17 +238,24 @@ class DistractionService : Service() {
                 nudgeNumber = Distraction.today(this).nudges + pendingNudges
             )
             android.util.Log.i("ForgeDistraction", "nudge ${if (stopScreen) "stop" else "pill"} for $pkg after ${streakSeconds}s, ${todaySeconds}s today")
-            if (stopScreen) NudgeOverlay.showStop(this, info) else NudgeOverlay.showPill(this, info)
+            val fallback = {
+                Distraction.recordNudge(this, "couldn't draw over $label, sent a notification")
+                postNudge("$headline · ${Distraction.minutesText(todaySeconds)}", line, next)
+            }
+            if (stopScreen) NudgeOverlay.showStop(this, info, fallback) else NudgeOverlay.showPill(this, info, fallback)
             notifications.cancel(NOTIF_NUDGE)
             return
         }
         android.util.Log.i("ForgeDistraction", "nudge notification for $pkg after ${streakSeconds}s")
-        val title = "$headline · ${Distraction.minutesText(todaySeconds)}"
+        Distraction.recordNudge(this, "notification about $label")
+        postNudge("$headline · ${Distraction.minutesText(todaySeconds)}", line, next)
+    }
+
+    private fun postNudge(title: String, line: String, next: String?) {
         val text = buildString {
             append(line)
             if (next != null) append(" Next up: $next.")
         }
-
         val nudge = NotificationCompat.Builder(this, CHANNEL_NUDGE)
             .setSmallIcon(R.drawable.ic_timer)
             .setContentTitle(title)

@@ -173,12 +173,15 @@ fi
 alive "time nudge preview" nudgepreview
 
 adb logcat -c
-adb shell am start -a android.intent.action.SHOW_ALARMS >/dev/null 2>&1 || adb shell am start -a android.intent.action.MAIN -c android.intent.category.APP_CONTACTS >/dev/null 2>&1
-sleep 75
+clock() { adb shell am start -a android.intent.action.SHOW_ALARMS >/dev/null 2>&1 || adb shell am start -a android.intent.action.MAIN -c android.intent.category.APP_CONTACTS >/dev/null 2>&1; }
+clock; sleep 30
+# a quick trip out (here to Settings, not a distracting app) mustn't restart the count
+adb shell am start -a android.settings.SETTINGS >/dev/null 2>&1; sleep 15
+clock; sleep 45
 adb shell dumpsys notification --noredact > "$OUT/notifications_distraction.txt" 2>/dev/null
 adb logcat -d -s ForgeDistraction > "$OUT/distraction_log.txt"
 grep -E "nudge" "$OUT/distraction_log.txt" | tail -4 | cut -c1-240 >> "$REPORT"
-if grep -q "nudge pill shown for" "$OUT/distraction_log.txt"; then note "PASS     after a minute in a distracting app, the pill slid down over it"; else note "FAIL     no pill after 75 s in the distracting app"; fi
+if grep -q "nudge pill shown for" "$OUT/distraction_log.txt"; then note "PASS     a minute in a distracting app, with a quick trip out in the middle, brings the pill"; else note "FAIL     no pill: the quick trip out restarted the count, or nothing nudged"; fi
 if grep -q "|$PKG|2100|" "$OUT/notifications_distraction.txt"; then note "PASS     distraction watch is running"; else note "FAIL     distraction watch notification missing"; fi
 sleep 60
 shot 18_distraction_nudge
@@ -201,6 +204,8 @@ tap id nav_focus; sleep 2
 adb shell input swipe 500 1600 500 700 300; sleep 2
 shot 19_focus_distraction_card
 note "DISTRACT total='$(text_of tv_distracted_total)' nudges='$(text_of tv_distraction_nudges)' walked_away='$(text_of tv_distraction_left)'"
+live="$(text_of tv_distraction_live)"; note "LIVE     '$live'"
+if echo "$live" | grep -q "Watching now" && echo "$live" | grep -q "last nudge"; then note "PASS     the card says the tracker is watching and what the last nudge was"; else note "FAIL     live line: '$live'"; fi
 if [ "$(text_of tv_distraction_left)" = "1" ]; then note "PASS     walking away is counted"; else note "FAIL     walked away count isn't 1"; fi
 
 # --- Gym log

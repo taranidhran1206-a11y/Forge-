@@ -73,14 +73,15 @@ object NudgeOverlay {
 
     // --- Public, any thread ---
 
-    fun showPill(context: Context, info: Info) {
+    /** [onFail] runs (on the main thread) if Android won't let Forge draw it, so the nudge isn't lost. */
+    fun showPill(context: Context, info: Info, onFail: (() -> Unit)? = null) {
         val app = context.applicationContext
-        main.post { showPillNow(app, info) }
+        main.post { if (!showPillNow(app, info)) onFail?.invoke() }
     }
 
-    fun showStop(context: Context, info: Info) {
+    fun showStop(context: Context, info: Info, onFail: (() -> Unit)? = null) {
         val app = context.applicationContext
-        main.post { showStopNow(app, info) }
+        main.post { if (!showStopNow(app, info)) onFail?.invoke() }
     }
 
     /** The app in front changed: take down anything that belongs to another app. */
@@ -104,8 +105,10 @@ object NudgeOverlay {
 
     // --- Pill ---
 
-    private fun showPillNow(context: Context, info: Info) {
-        if (!canShow(context) || stop != null) return
+    /** True if the pill is up (or the stop screen already is, which says more). */
+    private fun showPillNow(context: Context, info: Info): Boolean {
+        if (stop != null) return true
+        if (!canShow(context)) return false
         removePill(animate = false)
         val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val view = inflater(context).inflate(R.layout.overlay_nudge_pill, FrameLayout(context), false)
@@ -140,11 +143,12 @@ object NudgeOverlay {
             wm.addView(view, lp)
         } catch (e: Exception) {
             Log.w(TAG, "pill refused", e)
-            return
+            return false
         }
         pill = view
         pillPkg = info.pkg
         Log.i(TAG, "nudge pill shown for ${info.pkg}${if (info.preview) " (preview)" else ""}: ${info.headline}")
+        if (!info.preview) Distraction.recordNudge(context, "pill over ${info.label}")
         buzz(context, 30)
 
         view.translationY = -dp(context, 96).toFloat()
@@ -152,6 +156,7 @@ object NudgeOverlay {
         view.animate().translationY(0f).alpha(1f).setDuration(420)
             .setInterpolator(OvershootInterpolator(1.1f)).start()
         main.postDelayed({ if (pill === view) removePill(animate = true) }, PILL_MS)
+        return true
     }
 
     private fun removePill(animate: Boolean) {
@@ -169,9 +174,10 @@ object NudgeOverlay {
 
     // --- Stop screen ---
 
-    private fun showStopNow(context: Context, info: Info) {
-        if (!canShow(context)) return
-        if (stop != null && stopPkg == info.pkg) return
+    /** True if the stop screen is up. */
+    private fun showStopNow(context: Context, info: Info): Boolean {
+        if (!canShow(context)) return false
+        if (stop != null && stopPkg == info.pkg) return true
         removePill(animate = false)
         removeStop()
         previewing = info.preview
@@ -255,12 +261,13 @@ object NudgeOverlay {
         } catch (e: Exception) {
             Log.w(TAG, "stop screen refused", e)
             previewing = false
-            return
+            return false
         }
         stop = root
         stopPkg = info.pkg
         stopShowing = true
         Log.i(TAG, "nudge stop shown for ${info.pkg}${if (info.preview) " (preview)" else ""}: ${info.headline} / ${info.line}")
+        if (!info.preview) Distraction.recordNudge(context, "stop screen over ${info.label}")
         buzz(context, 60)
 
         // One entrance: the screen fades in and the column rises a little
@@ -269,6 +276,7 @@ object NudgeOverlay {
         column.translationY = dp(context, 28).toFloat()
         column.animate().translationY(0f).setDuration(420).setStartDelay(60)
             .setInterpolator(DecelerateInterpolator(1.6f)).start()
+        return true
     }
 
     private fun removeStop() {

@@ -418,7 +418,55 @@ class FocusFragment : Fragment() {
         // Permissions may have just been granted in Settings
         val context = requireContext()
         if (Distraction.isEnabled(context)) DistractionService.start(context)
+        resumedAt = System.currentTimeMillis()
         renderDistraction()
+        liveHandler.postDelayed(liveTick, 3000)
+    }
+
+    private var resumedAt = 0L
+
+    override fun onPause() {
+        super.onPause()
+        liveHandler.removeCallbacks(liveTick)
+    }
+
+    // Keeps the card's "Watching now" line honest while the Focus screen is open
+    private val liveHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val liveTick: Runnable = object : Runnable {
+        override fun run() {
+            renderLive()
+            liveHandler.postDelayed(this, 3000)
+        }
+    }
+
+    /** Whether the tracker is actually running, and what the last nudge was. */
+    private fun renderLive() {
+        val b = _binding ?: return
+        val context = context ?: return
+        if (!Distraction.isEnabled(context) || !Distraction.hasUsageAccess(context)) {
+            b.tvDistractionLive.visibility = View.GONE
+            return
+        }
+        val now = System.currentTimeMillis()
+        val alive = now - Distraction.lastTickAt < 12_000
+        val starting = !alive && now - resumedAt < 8_000
+        val parts = mutableListOf<String>()
+        parts += when {
+            alive -> "Watching now"
+            starting -> "Starting the tracker…"
+            else -> "The tracker isn't running. Turn it off and on again; if it keeps stopping, set battery to Unrestricted"
+        }
+        val streak = Distraction.streakLabel
+        if (alive && streak != null && Distraction.streakSeconds >= 60) {
+            parts += "${Distraction.minutesText(Distraction.streakSeconds)} on $streak in a row"
+        }
+        Distraction.lastNudge(context)?.let { (at, what) ->
+            val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(at))
+            parts += "last nudge $time, $what"
+        } ?: run { parts += "no nudges yet" }
+        b.tvDistractionLive.visibility = View.VISIBLE
+        b.tvDistractionLive.text = parts.joinToString(" · ")
+        b.tvDistractionLive.setTextColor(if (alive || starting) 0xFF9E9E9E.toInt() else 0xFFFF8A80.toInt())
     }
 
     private fun notificationsAllowed(): Boolean =
@@ -614,6 +662,7 @@ class FocusFragment : Fragment() {
         }
         val goals = Distraction.goals(context).size
         b.btnGoals.text = if (goals == 0) "Add your goals" else "Your goals · $goals"
+        renderLive()
 
         val threshold = Distraction.thresholdMinutes(context)
         b.tvDistractionStatus.text = when {

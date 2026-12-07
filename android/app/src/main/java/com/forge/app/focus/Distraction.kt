@@ -89,6 +89,26 @@ object Distraction {
         prefs(context).edit().putInt("stop_after_min", minutes.coerceIn(0, 240)).apply()
     }
 
+    // --- What the tracker is doing right now (same process, so the Focus screen can show it) ---
+
+    /** When the tracker last looked at the screen; 0 if it hasn't run since Forge started. */
+    @Volatile var lastTickAt = 0L
+    /** The app it's counting a stretch for, and how long that stretch is. */
+    @Volatile var streakLabel: String? = null
+    @Volatile var streakSeconds = 0
+
+    /** Remembers the last nudge ("pill over Instagram"), so the Focus screen can say what happened. */
+    fun recordNudge(context: Context, what: String) {
+        prefs(context).edit().putLong("last_nudge_at", System.currentTimeMillis()).putString("last_nudge", what).apply()
+    }
+
+    fun lastNudge(context: Context): Pair<Long, String>? {
+        val p = prefs(context)
+        val at = p.getLong("last_nudge_at", 0L)
+        val what = p.getString("last_nudge", null)
+        return if (at > 0 && what != null) at to what else null
+    }
+
     /** Your goals, one per line, for Hercules to bring up in nudges. */
     fun goals(context: Context): List<String> =
         (prefs(context).getString("goals", "") ?: "").lines().map { it.trim() }.filter { it.isNotEmpty() }.take(5)
