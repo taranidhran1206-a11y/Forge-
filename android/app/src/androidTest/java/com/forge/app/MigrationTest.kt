@@ -16,7 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Gym logs made with Forge 2.1 must come through the 2.2 upgrade untouched. */
+/** Gym logs made with Forge 2.1 must come through the 2.2 and 2.4 upgrades untouched. */
 @RunWith(AndroidJUnit4::class)
 class MigrationTest {
 
@@ -38,7 +38,7 @@ class MigrationTest {
         }
 
         val gym = Room.databaseBuilder(context, GymDatabase::class.java, name)
-            .addMigrations(GymDatabase.MIGRATION_1_2)
+            .addMigrations(GymDatabase.MIGRATION_1_2, GymDatabase.MIGRATION_2_3)
             .build()
         try {
             val dao = gym.gymDao()
@@ -50,10 +50,21 @@ class MigrationTest {
             assertTrue(sets.all { it.done == 1 && it.setType == "normal" })
             assertEquals(62.5, dao.bestWeightBefore("Barbell Bench Press", -1), 0.001)
             assertEquals(2, dao.historyOf("Barbell Bench Press").size)
+            // Old sets come through as un-rated and not in a superset
+            assertTrue(sets.all { it.rpe == 0.0 && it.superset == 0 })
             // New tables work
             val r = dao.insertRoutine(Routine(name = "Push"))
-            dao.insertRoutineItem(RoutineItem(routineId = r, exercise = "Barbell Bench Press"))
+            dao.insertRoutineItem(RoutineItem(routineId = r, exercise = "Barbell Bench Press", superset = 1, notes = "Pause at the chest"))
             assertEquals(1, dao.routineItems(r).size)
+            assertEquals("Pause at the chest", dao.routineItems(r).single().notes)
+            dao.insertNote(com.forge.app.gym.ExerciseNote(exercise = "Barbell Bench Press", text = "Seat on 4"))
+            dao.insertNote(com.forge.app.gym.ExerciseNote(exercise = "Barbell Bench Press", workoutId = 1, text = "Felt strong"))
+            assertEquals("Seat on 4", dao.pinnedNote("Barbell Bench Press")?.text)
+            assertEquals("Felt strong", dao.sessionNote("Barbell Bench Press", 1)?.text)
+            dao.setRpe(sets.first().id, 8.5)
+            dao.setSuperset(1, "Barbell Bench Press", 2)
+            assertTrue(dao.setsForNow(1).all { it.superset == 2 })
+            assertEquals(8.5, dao.historyOf("Barbell Bench Press").maxOf { it.rpe }, 0.001)
         } finally {
             gym.close()
             context.deleteDatabase(name)

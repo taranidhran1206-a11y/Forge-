@@ -42,4 +42,13 @@
     <item name="chip_plates" type="id" />
     <item name="btn_set_type" type="id" />
     <item name="btn_set_rpe" type="id" />
+    <!-- Alarm -->
+    <item name="btn_alarm_snooze" type="id" />
+    <item name="et_alarm_type" type="id" />
+    <item name="btn_new_alarm" type="id" />
+    <item name="btn_save_alarm" type="id" />
+    <item name="tv_alarm_next" type="id" />
+    <item name="btn_alarm_sound" type="id" />
+    <item name="sb_alarm_volume" type="id" />
+    <item name="chip_bedtime" type="id" />
 </resources>

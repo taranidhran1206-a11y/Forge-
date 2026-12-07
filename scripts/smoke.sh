@@ -248,6 +248,9 @@ tap id card_gym_link && {
   if [ "$(text_of et_set_kg)" = "60" ]; then note "PASS     typed weight survives the redraw"; else note "FAIL     weight lost after changing type: '$(text_of et_set_kg)'"; fi
   tap id btn_set_rpe; sleep 1; tap text "8   ·   Two more left"; sleep 2
   if [ "$(text_of btn_set_rpe)" = "8" ]; then note "PASS     RPE 8 saved on the set"; else note "FAIL     RPE: '$(text_of btn_set_rpe)'"; fi
+  # Rest off for this one, so the ticking rest timer doesn't keep the screen too busy to read
+  tap id chip_rest; sleep 1; tap text "Off"; sleep 2
+  if [ "$(text_of chip_rest)" = "Rest off" ]; then note "PASS     rest timer can be set per exercise"; else note "FAIL     rest chip: '$(text_of chip_rest)'"; fi
   tap id btn_set_done; sleep 2
   dump; grep -q 'content-desc="Set done"' "$OUT/ui.xml" && note "PASS     the set stays ticked" || note "FAIL     the set didn't stay ticked"
   tap id chip_plates; sleep 2; shot 21c_plates
@@ -270,6 +273,7 @@ tap id card_gym_link && {
   reveal id btn_summary_done; tap id btn_summary_done; sleep 2
   dump; grep -q "Barbell Bench Press" "$OUT/ui.xml" && note "PASS     the workout shows on the Gym page" || note "FAIL     finished workout not shown"
   shot 24_gym_after
+  adb shell input swipe 500 600 500 1800 300; sleep 1; adb shell input swipe 500 600 500 1800 300; sleep 1
   tap id tab_gym_progress; sleep 2; shot 25_gym_progress
   if has id mm_recovery; then note "PASS     Progress shows the recovery map"; else note "FAIL     no recovery map"; fi
   alive "gym progress" gymprogress
@@ -318,14 +322,43 @@ tap id card_verdict_link && {
 # --- Wake-up challenge
 tap id card_alarm_link && {
   sleep 2; shot 40_alarms_empty; alive "open alarms" alarms
-  tap text "New alarm"; sleep 2; shot 41_alarm_editor
-  for i in 1 2 3; do has text "Save alarm" && break; adb shell input swipe 500 1700 500 600 300; sleep 1; done
-  tap text "Save alarm"; sleep 2
+  tap id btn_new_alarm || tap text "New alarm"; sleep 2; shot 41_alarm_editor
+  adb shell input swipe 500 1700 500 600 300; sleep 1; shot 41b_alarm_editor_sound
+  adb shell input swipe 500 1700 500 600 300; sleep 1; shot 41c_alarm_editor_snooze
+  if has id sb_alarm_volume || has id btn_alarm_sound; then note "PASS     the editor has sound and volume"; else note "FAIL     no sound settings in the editor"; fi
+  for i in 1 2 3 4 5 6; do has id btn_save_alarm && break; adb shell input swipe 500 1700 500 600 300; sleep 1; done
+  tap id btn_save_alarm || tap text "Save alarm"; sleep 2
   # Camera permission prompt for counting reps
   tap text "While using the app" || tap text "WHILE USING THE APP" || tap text "Allow" || true
   sleep 2; shot 42_alarm_list
   dump; grep -q "push-ups" "$OUT/ui.xml" && note "PASS     the alarm is saved" || note "FAIL     alarm not in the list"
-  adb shell dumpsys alarm | grep -c "com.forge.app" | xargs -I{} echo "ALARM    scheduled entries for Forge: {}" | tee -a "$REPORT"
+  if [ -n "$(text_of tv_alarm_next)" ]; then note "PASS     next alarm shows: $(text_of tv_alarm_next)"; else note "FAIL     no next-alarm card"; fi
+  reveal id chip_bedtime; tap id chip_bedtime; sleep 2
+  tap text "Allow" || true; sleep 1
+  reveal id chip_bedtime; shot 42b_bedtime
+  if has text "Remind me before"; then note "PASS     bedtime reminder turns on"; else note "FAIL     bedtime settings didn't show"; fi
+  # Practice the typing mission: read the line off the screen and type it
+  for i in 1 2 3; do has text "Type it" && break; adb shell input swipe 500 1700 500 900 300; sleep 1; done
+  tap text "Type it"; sleep 3; shot 42c_type_mission
+  line=$(dump; python3 - "$OUT/ui.xml" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+try:
+    for n in ET.parse(sys.argv[1]).getroot().iter("node"):
+        t = n.get("text", "")
+        if t.endswith(".") and len(t) > 18 and n.get("class", "").endswith("TextView"):
+            print(re.sub(r"\s+", "%s", re.sub(r"[^a-z0-9 ]", "", t.lower()).strip())); break
+except Exception:
+    pass
+PY
+)
+  if [ -n "$line" ]; then
+    tap id et_alarm_type; adb shell input text "$line"; sleep 3; shot 42d_type_done
+    dump; grep -q "Typed it" "$OUT/ui.xml" && note "PASS     typing the line ends the mission" || note "FAIL     typed '$line' but the mission didn't end"
+  else note "FAIL     couldn't read the line to type"; fi
+  sleep 3
+  for i in 1 2 3; do has text "Memory" && break; adb shell input swipe 500 1700 500 900 300; sleep 1; done
+  tap text "Memory"; sleep 2; shot 42e_memory_mission; alive "memory mission" memory
+  tap text "Close practice"; sleep 2
   adb shell input keyevent KEYCODE_BACK; sleep 2
 }
 note "TODAY    alarm card='$(text_of tv_alarm_link)'"
@@ -342,7 +375,7 @@ h, m = (h + m // 60) % 24, m % 60
 def fix(match):
     alarms = json.loads(html.unescape(match.group(1)))
     for a in alarms:
-        a.update(hour=h, minute=m, days=[], enabled=True)
+        a.update(hour=h, minute=m, days=[], enabled=True, snoozeMin=5, snoozeMax=2)
     return '<string name="alarms">' + html.escape(json.dumps(alarms), quote=True) + '</string>'
 print(re.sub(r'<string name="alarms">(.*?)</string>', fix, xml, flags=re.S))
 PY
@@ -361,6 +394,7 @@ if grep -q '"hour' "$OUT/alarms_soon.xml" || grep -q 'hour&quot;' "$OUT/alarms_s
   alive "alarm rings" alarmring
   adb shell dumpsys activity services $PKG/.alarm.AlarmService | grep -q "ServiceRecord" && note "PASS     the alarm rang on time" || note "FAIL     the alarm didn't ring"
   dump; grep -qi "Wake-up challenge" "$OUT/ui.xml" && note "PASS     the challenge opened over the lock screen" || note "FAIL     the challenge screen didn't open"
+  if has id btn_alarm_snooze; then note "PASS     snooze is offered: $(text_of btn_alarm_snooze)"; else note "FAIL     no snooze button"; fi
   tap text "Camera not working? Do 5 sums instead"; sleep 2
   for i in 1 2 3 4 5 6; do
     q=$(dump; python3 - "$OUT/ui.xml" <<'PY'

@@ -317,7 +317,10 @@ object SyncEngine {
                             if (!pending(local)) {
                                 val cur = rows[local]
                                 val wanted = LinkedHashMap(values).apply { if (t.autoKey) put(t.key, local.toLong()) }
-                                if (cur == null || hash(cur, t) != hash(wanted.filterKeys { it in cols }, t)) {
+                                // Only the columns the document has: one written by an older Forge lacks the newer
+                                // columns, and that alone isn't a change to pull (it would pull again every sync).
+                                val shared = wanted.keys.filter { it in cols }.toSet()
+                                if (cur == null || hash(cur.filterKeys { it in shared }, t) != hash(wanted.filterKeys { it in shared }, t)) {
                                     db.update(t.name, SQLiteDatabase.CONFLICT_REPLACE, contentValues(values, cols - t.key), "${t.key} = ?", arrayOf(local))
                                     pulled++; wrote = true
                                 }
