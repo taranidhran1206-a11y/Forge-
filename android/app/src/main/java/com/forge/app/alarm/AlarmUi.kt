@@ -129,9 +129,11 @@ object AlarmUi {
             body.addView(bedtimeCard(c) { render() })
 
             body.addView(Kit.label(c, "Try a mission"))
-            val (row, chips) = Kit.chipRow(c)
-            AlarmStore.MISSIONS.forEach { (key, name) -> chips.addView(Kit.chip(c, name, false) { practice(c, key) }) }
-            body.addView(row)
+            listOf(AlarmStore.MISSIONS.take(4), AlarmStore.MISSIONS.drop(4)).forEach { group ->
+                val (row, chips) = Kit.chipRow(c)
+                group.forEach { (key, name) -> chips.addView(Kit.chip(c, name, false) { practice(c, key) }) }
+                body.addView(row)
+            }
             body.addView(Kit.sub(c, "A practice run with no ringing. The alarm keeps ringing until the mission's done; the camera only counts, nothing is recorded or sent anywhere.")
                 .apply { setPadding(0, 0, 0, Kit.dp(c, 16)) })
         }
@@ -361,11 +363,14 @@ object AlarmUi {
             note(daysText(days) + if (days.isEmpty()) ": turns itself off after ringing" else "")
 
             section("Mission to switch it off")
-            chips(AlarmStore.MISSIONS.map { (k, n) -> n to (a.challenge == k) }) { i ->
-                val key = AlarmStore.MISSIONS[i].first
-                val (choices, def) = amounts(key)
-                a = a.copy(challenge = key, reps = if (a.reps in choices) a.reps else def)
-                render()
+            // Moving missions on one row, thinking ones on the next, so none hide off the edge
+            listOf(AlarmStore.MISSIONS.take(4), AlarmStore.MISSIONS.drop(4)).forEach { group ->
+                chips(group.map { (k, n) -> n to (a.challenge == k) }) { i ->
+                    val key = group[i].first
+                    val (choices, def) = amounts(key)
+                    a = a.copy(challenge = key, reps = if (a.reps in choices) a.reps else def)
+                    render()
+                }
             }
             val (choices, _) = amounts(a.challenge)
             if (choices.isNotEmpty()) chips(choices.map { "$it ${amountWord(a.challenge)}" to (a.reps == it) }) { i -> a = a.copy(reps = choices[i]); render() }

@@ -356,8 +356,9 @@ except Exception:
 PY
 )
   if [ -n "$line" ]; then
-    tap id et_alarm_type; adb shell input text "$line"; sleep 3; shot 42d_type_done
-    dump; grep -q "Typed it" "$OUT/ui.xml" && note "PASS     typing the line ends the mission" || note "FAIL     typed '$line' but the mission didn't end"
+    tap id et_alarm_type; adb shell input text "$line"; sleep 1; shot 42d_type_done
+    # The practice closes itself 1.8 s after "Typed it", so either is a pass
+    dump; if grep -q "Typed it" "$OUT/ui.xml" || ! grep -q "et_alarm_type" "$OUT/ui.xml"; then note "PASS     typing the line ends the mission"; else note "FAIL     typed '$line' but the mission didn't end"; fi
   else note "FAIL     couldn't read the line to type"; fi
   sleep 3
   for i in 1 2 3; do has text "Memory" && break; adb shell input swipe 500 1700 500 900 300; sleep 1; done
