@@ -232,8 +232,11 @@ tap id card_gym_link && {
   if has id mm_exercise; then note "PASS     the exercise page shows the muscles it works"; else note "FAIL     no muscle map on the exercise page"; fi
   tap id tab_ex_history; sleep 2; shot 20f_exercise_history
   tap id tab_ex_howto; sleep 3; shot 20e_exercise_howto; alive "exercise how-to" gymhowto
-  # The how-to photos flip non-stop, which keeps uiautomator from reading the screen: leave with Back
-  adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2
+  # The how-to photos flip non-stop, which keeps uiautomator from reading the screen: leave with Back,
+  # then close the exercise list (Back there would only hide its keyboard)
+  adb shell input keyevent KEYCODE_BACK; sleep 2
+  tap text "Close"; sleep 2
+  has id tab_gym_train || { adb shell input keyevent KEYCODE_BACK; sleep 1; tap text "Close"; sleep 2; }
   # Train: a top set with RPE, then a superset
   tap id tab_gym_train; sleep 2
   tap id btn_start_workout; sleep 2
