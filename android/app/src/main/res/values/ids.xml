@@ -51,4 +51,9 @@
     <item name="btn_alarm_sound" type="id" />
     <item name="sb_alarm_volume" type="id" />
     <item name="chip_bedtime" type="id" />
+    <!-- Updates -->
+    <item name="tv_update_status" type="id" />
+    <item name="btn_update" type="id" />
+    <item name="btn_check_update" type="id" />
+    <item name="chip_dev_options" type="id" />
 </resources>

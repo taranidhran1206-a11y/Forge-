@@ -31,7 +31,7 @@ class SplashActivity : AppCompatActivity() {
     private fun navigateToMain() {
         if (isFinishing) return
         handler.removeCallbacksAndMessages(null)
-        startActivity(Intent(this, MainActivity::class.java))
+        startActivity(Intent(this, MainActivity::class.java).putExtra("forge_update", intent?.getBooleanExtra("forge_update", false) == true))
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         finish()
     }

@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Android 16+: lets "Today's plan" and the focus timer show as a Live Update (Now Bar) -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!-- Forge updates itself in place from its GitHub releases -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -83,6 +85,10 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Watches which app is in front and nudges the user when they stay in apps they marked as distracting" />
         </service>
+        <receiver
+            android:name=".update.Updater$StatusReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".widget.WidgetRefreshReceiver"
             android:exported="false">

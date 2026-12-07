@@ -458,6 +458,42 @@ for i in 1 2 3 4; do has text "Sign in with Google" && break; adb shell input sw
 shot 12_rank_sync
 has text "Sign in with Google" && note "PASS     the sync card offers Google sign-in" || note "FAIL     no sync card on Rank"
 tap text "Sign in with Google" && { sleep 6; shot 12b_sign_in; alive "tap Google sign-in" signin; adb shell input keyevent KEYCODE_BACK; sleep 2; }
+# --- Updates and the Now Bar card on Rank
+tap id nav_progress; sleep 2
+for i in 1 2 3 4 5 6; do has id btn_check_update && break; adb shell input swipe 500 1800 500 500 300; sleep 1; done
+shot 12c_rank_app
+if has text "Lock screen Now Bar"; then note "PASS     Rank explains how to get Forge into the Now Bar"; else note "FAIL     no Now Bar card"; fi
+tap id btn_check_update; sleep 6; shot 12d_update_checked; alive "check for updates" updatecheck
+st=$(text_of tv_update_status); if [ -n "$st" ]; then note "PASS     update check: $st"; else note "FAIL     no update status"; fi
+# A pretend newer Forge (the real release APK, numbered 99) taken up to Android's install prompt.
+# The debug build has a different key, so Android refuses the last step here; that part is expected.
+latest=$(curl -sL --max-time 30 https://github.com/taranidhran1206-a11y/Forge-/releases/latest/download/latest.json || true)
+if echo "$latest" | grep -q versionCode; then
+  python3 - "$OUT/update_prefs.xml" "$latest" <<'PY'
+import html, json, sys, time
+d = json.loads(sys.argv[2]); d["versionCode"] = 99; d["versionName"] = "9.9-test"
+open(sys.argv[1], "w").write('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n'
+    '<string name="latest">%s</string>\n<long name="checked_at" value="%d" />\n</map>\n' % (html.escape(json.dumps(d)), int(time.time() * 1000)))
+PY
+  adb shell am force-stop $PKG
+  adb shell "run-as $PKG sh -c 'cat > shared_prefs/forge_update.xml'" < "$OUT/update_prefs.xml"
+  adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow
+  adb shell am start -n $PKG/.SplashActivity >/dev/null; sleep 9
+  shot 12e_update_prompt
+  if has text "Forge 9.9-test is ready"; then note "PASS     a newer release is offered on launch"; else note "FAIL     no update prompt for a newer release"; fi
+  tap text "Update now" || tap text "UPDATE NOW"; sleep 40
+  shot 12f_update_installer
+  dump; note "UPDATE   installer screen: $(python3 -c 'import sys,re; t=open(sys.argv[1]).read(); print(" | ".join(re.findall(r"text=\"([^\"]{3,60})\"", t)[:6]))' "$OUT/ui.xml" 2>/dev/null)"
+  if grep -qiE "update this app|want to update|want to install|Install|Update" "$OUT/ui.xml"; then note "PASS     the download reached Android's installer"; else note "FAIL     Android's installer didn't open"; fi
+  { tap text "Update" || tap text "UPDATE" || tap text "Install" || tap text "INSTALL"; } && sleep 8
+  shot 12g_update_result; alive "update handoff" updatehandoff
+  adb shell input keyevent KEYCODE_BACK; sleep 1
+  adb shell am force-stop $PKG
+  adb shell "run-as $PKG rm -f shared_prefs/forge_update.xml"
+  adb shell am start -n $PKG/.SplashActivity >/dev/null; sleep 8
+else
+  note "INFO     no published release with latest.json yet; skipped the install hand-off"
+fi
 tap id nav_today; sleep 1
 adb shell input swipe 500 1800 500 500 300; sleep 1; shot 12_today_lower
 tap id card_plan_link && { shot 13_plan; alive "open Plan" plan; adb shell input keyevent KEYCODE_BACK; sleep 1; }

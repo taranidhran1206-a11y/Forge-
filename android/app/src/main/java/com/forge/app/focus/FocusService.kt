@@ -338,7 +338,8 @@ class FocusService : Service() {
             .setColor(0xFFE53935.toInt())
             .setContentIntent(openAppIntent())
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .addExtras(com.forge.app.util.PlanCard.promoteExtras())
+            // Running, the chip counts down by itself (chronometer); paused, it says so
+            .addExtras(com.forge.app.util.PlanCard.promoteExtras(short = if (running) null else "Paused"))
 
         val next = com.forge.app.util.PlanCard.openLabors(this).take(3)
         if (running) {
