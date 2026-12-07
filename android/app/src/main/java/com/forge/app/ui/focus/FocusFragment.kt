@@ -401,15 +401,6 @@ class FocusFragment : Fragment() {
             binding.llDistractionSettings.visibility = if (open) View.VISIBLE else View.GONE
             binding.tvDistractionSettings.text = if (open) "Nudge settings  ˅" else "Nudge settings  ›"
         }
-        listOf(
-            binding.chipNudge1 to 1, binding.chipNudge3 to 3,
-            binding.chipNudge5 to 5, binding.chipNudge10 to 10
-        ).forEach { (chip, minutes) ->
-            chip.setOnClickListener {
-                Distraction.setThresholdMinutes(context, minutes)
-                renderDistraction()
-            }
-        }
         Distraction.live.observe(viewLifecycleOwner) { renderDistraction() }
     }
 
@@ -657,21 +648,18 @@ class FocusFragment : Fragment() {
         }
         b.tvStopHint.text = when {
             !overlay -> "Needs display over other apps. Until then, nudges are notifications."
-            stopAfter == 0 -> "Just the pill, every time. No stop screen."
-            else -> "The pill until then. Once one app has had $stopAfter min today, it gets the stop screen."
+            stopAfter == 0 -> "Just the pill, every ${Distraction.PILL_EVERY_MIN} min. No stop screen."
+            else -> "The pill every ${Distraction.PILL_EVERY_MIN} min until then. After $stopAfter min in one app today, the stop screen each time you open it, and every ${Distraction.STOP_EVERY_MIN} min you stay."
         }
         val goals = Distraction.goals(context).size
         b.btnGoals.text = if (goals == 0) "Add your goals" else "Your goals · $goals"
         renderLive()
 
-        val threshold = Distraction.thresholdMinutes(context)
         b.tvDistractionStatus.text = when {
             !enabled -> "Nudges you when you stay in apps like Instagram or YouTube"
             !usage -> "Needs usage access to see which app is open"
-            else -> "Tracking all day · nudges after $threshold min in one app"
-        }
-        listOf(b.chipNudge1 to 1, b.chipNudge3 to 3, b.chipNudge5 to 5, b.chipNudge10 to 10).forEach { (chip, m) ->
-            chip.setBackgroundResource(if (m == threshold) R.drawable.bg_chip_on else R.drawable.bg_chip_neutral)
+            stopAfter == 0 -> "Tracking all day · a pill every ${Distraction.PILL_EVERY_MIN} min in an app"
+            else -> "Tracking all day · a pill every ${Distraction.PILL_EVERY_MIN} min, the stop screen at $stopAfter min"
         }
 
         val today = Distraction.today(context)

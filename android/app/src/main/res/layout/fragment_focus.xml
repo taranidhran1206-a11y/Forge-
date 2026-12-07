@@ -523,68 +523,8 @@
                                 style="@style/Forge.Label"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Nudge after"
-                                android:layout_marginTop="4dp"
-                                android:layout_marginBottom="6dp" />
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="horizontal">
-                            <TextView
-                                android:id="@+id/chip_nudge_1"
-                                android:layout_width="0dp"
-                                android:layout_height="40dp"
-                                android:layout_weight="1"
-                                android:layout_marginHorizontal="3dp"
-                                android:gravity="center"
-                                android:text="1 min"
-                                android:textColor="#F5F5F5"
-                                android:textSize="@dimen/t_small"
-                                android:textStyle="bold"
-                                android:background="@drawable/bg_chip_neutral" />
-                            <TextView
-                                android:id="@+id/chip_nudge_3"
-                                android:layout_width="0dp"
-                                android:layout_height="40dp"
-                                android:layout_weight="1"
-                                android:layout_marginHorizontal="3dp"
-                                android:gravity="center"
-                                android:text="3 min"
-                                android:textColor="#F5F5F5"
-                                android:textSize="@dimen/t_small"
-                                android:textStyle="bold"
-                                android:background="@drawable/bg_chip_neutral" />
-                            <TextView
-                                android:id="@+id/chip_nudge_5"
-                                android:layout_width="0dp"
-                                android:layout_height="40dp"
-                                android:layout_weight="1"
-                                android:layout_marginHorizontal="3dp"
-                                android:gravity="center"
-                                android:text="5 min"
-                                android:textColor="#F5F5F5"
-                                android:textSize="@dimen/t_small"
-                                android:textStyle="bold"
-                                android:background="@drawable/bg_chip_neutral" />
-                            <TextView
-                                android:id="@+id/chip_nudge_10"
-                                android:layout_width="0dp"
-                                android:layout_height="40dp"
-                                android:layout_weight="1"
-                                android:layout_marginHorizontal="3dp"
-                                android:gravity="center"
-                                android:text="10 min"
-                                android:textColor="#F5F5F5"
-                                android:textSize="@dimen/t_small"
-                                android:textStyle="bold"
-                                android:background="@drawable/bg_chip_neutral" />
-                            </LinearLayout>
-                            <TextView
-                                style="@style/Forge.Label"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
                                 android:text="Stop screen after"
-                                android:layout_marginTop="14dp"
+                                android:layout_marginTop="4dp"
                                 android:layout_marginBottom="6dp" />
                             <LinearLayout
                                 android:layout_width="match_parent"

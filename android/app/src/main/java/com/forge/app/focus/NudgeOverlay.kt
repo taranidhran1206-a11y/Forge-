@@ -37,7 +37,10 @@ import com.forge.app.R
 object NudgeOverlay {
 
     private const val TAG = "ForgeDistraction"
-    private const val PILL_MS = 4800L
+    /** Long enough to read the headline and the time even mid-scroll. */
+    private const val PILL_MS = 6500L
+    /** The preview shows the pill for a moment, then the stop screen. */
+    private const val PREVIEW_STOP_MS = 4200L
 
     data class Info(
         val pkg: String,
@@ -99,7 +102,7 @@ object NudgeOverlay {
         main.post {
             previewing = true
             showPillNow(app, pillInfo.copy(preview = true))
-            main.postDelayed({ showStopNow(app, stopInfo.copy(preview = true)) }, PILL_MS - 600)
+            main.postDelayed({ showStopNow(app, stopInfo.copy(preview = true)) }, PREVIEW_STOP_MS)
         }
     }
 
@@ -149,7 +152,8 @@ object NudgeOverlay {
         pillPkg = info.pkg
         Log.i(TAG, "nudge pill shown for ${info.pkg}${if (info.preview) " (preview)" else ""}: ${info.headline}")
         if (!info.preview) Distraction.recordNudge(context, "pill over ${info.label}")
-        buzz(context, 30)
+        // Two short taps, so it's felt even with your eyes on a reel
+        buzz(context, longArrayOf(0, 70, 110, 70))
 
         view.translationY = -dp(context, 96).toFloat()
         view.alpha = 0f
@@ -268,7 +272,7 @@ object NudgeOverlay {
         stopShowing = true
         Log.i(TAG, "nudge stop shown for ${info.pkg}${if (info.preview) " (preview)" else ""}: ${info.headline} / ${info.line}")
         if (!info.preview) Distraction.recordNudge(context, "stop screen over ${info.label}")
-        buzz(context, 60)
+        buzz(context, longArrayOf(0, 160))
 
         // One entrance: the screen fades in and the column rises a little
         root.alpha = 0f
@@ -331,12 +335,12 @@ object NudgeOverlay {
     }
 
     @Suppress("DEPRECATION")
-    private fun buzz(context: Context, ms: Long) {
+    private fun buzz(context: Context, pattern: LongArray) {
         try {
             val v = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
-            } else v.vibrate(ms)
+                v.vibrate(VibrationEffect.createWaveform(pattern, -1))
+            } else v.vibrate(pattern, -1)
         } catch (_: Exception) {
         }
     }

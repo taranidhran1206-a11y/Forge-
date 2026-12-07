@@ -60,7 +60,7 @@ object Distraction {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    private fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
     // --- Settings ---
 
@@ -70,12 +70,17 @@ object Distraction {
         prefs(context).edit().putBoolean("enabled", enabled).apply()
     }
 
-    /** Minutes in a distracting app before the first nudge, outside a focus session. */
-    fun thresholdMinutes(context: Context): Int = prefs(context).getInt("threshold_min", 3)
+    /**
+     * Nudges run themselves, like AppBlock's time nudge: nothing to pick. The pill comes at every
+     * [PILL_EVERY_MIN] minutes an app has had today (5, 10, 15 …). Once the app passes its stop-screen
+     * time, it gets the stop screen on opening it, then again every [STOP_EVERY_MIN] minutes.
+     */
+    const val PILL_EVERY_MIN = 5
+    const val STOP_EVERY_MIN = 10
 
-    fun setThresholdMinutes(context: Context, minutes: Int) {
-        prefs(context).edit().putInt("threshold_min", minutes).apply()
-    }
+    /** The emulator test's 2-minute stop screen runs everything on a 1-minute clock. */
+    fun pillEverySeconds(context: Context): Int = if (stopAfterMinutes(context) == 2) 60 else PILL_EVERY_MIN * 60
+    fun stopEverySeconds(context: Context): Int = if (stopAfterMinutes(context) == 2) 60 else STOP_EVERY_MIN * 60
 
     /**
      * Once one app has had this many minutes today, its nudges become the stop screen (the first one

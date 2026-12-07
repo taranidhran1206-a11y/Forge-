@@ -137,7 +137,8 @@ tap id btn_distraction_toggle; sleep 3
 tap id tv_distraction_settings; sleep 1
 # Scroll until a control is on screen (the settings run top to bottom, so only ever scroll down)
 reveal() { for i in 1 2 3 4 5; do [ -n "$(find "$1" "$2")" ] && return 0; adb shell input swipe 500 1500 500 1100 300; sleep 1; done; return 1; }
-reveal id chip_nudge_1; tap id chip_nudge_1; sleep 1
+reveal id chip_stop_test
+if [ -z "$(find id chip_nudge_1)" ]; then note "PASS     nothing to pick for the pill: it runs on its own"; else note "FAIL     the old Nudge after choice is still there"; fi
 
 # --- Time nudge: the pill and the stop screen drawn over the distracting app
 stop_up() { adb shell dumpsys window windows 2>/dev/null | grep -q ForgeNudgeStop; }
@@ -181,12 +182,15 @@ clock; sleep 45
 adb shell dumpsys notification --noredact > "$OUT/notifications_distraction.txt" 2>/dev/null
 adb logcat -d -s ForgeDistraction > "$OUT/distraction_log.txt"
 grep -E "nudge" "$OUT/distraction_log.txt" | tail -4 | cut -c1-240 >> "$REPORT"
-if grep -q "nudge pill shown for" "$OUT/distraction_log.txt"; then note "PASS     a minute in a distracting app, with a quick trip out in the middle, brings the pill"; else note "FAIL     no pill: the quick trip out restarted the count, or nothing nudged"; fi
+# The 2-minute test stop screen runs the pill on a 1-minute clock: one pill at the first minute of the day in Clock
+if grep -q "nudge pill shown for" "$OUT/distraction_log.txt"; then note "PASS     a minute in a distracting app today, split by a trip out, brings the pill by itself"; else note "FAIL     no pill after a minute in the app today"; fi
 if grep -q "|$PKG|2100|" "$OUT/notifications_distraction.txt"; then note "PASS     distraction watch is running"; else note "FAIL     distraction watch notification missing"; fi
 sleep 60
 shot 18_distraction_nudge
 adb logcat -d -s ForgeDistraction > "$OUT/distraction_log.txt"
 grep -E "nudge (pill|stop) shown" "$OUT/distraction_log.txt" | cut -c1-240 >> "$REPORT"
+pills=$(grep -c "nudge pill shown for" "$OUT/distraction_log.txt")
+if [ "$pills" = "1" ]; then note "PASS     one pill per mark, no repeats in between"; else note "FAIL     $pills pills in two minutes (expected 1)"; fi
 if stop_up && grep -q "nudge stop shown for" "$OUT/distraction_log.txt"; then
   note "PASS     past the stop-screen time in the app today: the stop screen covers it"
 else
