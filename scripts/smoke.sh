@@ -235,8 +235,9 @@ tap id card_gym_link && {
   # The how-to photos flip non-stop, which keeps uiautomator from reading the screen: leave with Back,
   # then close the exercise list (Back there would only hide its keyboard)
   adb shell input keyevent KEYCODE_BACK; sleep 2
-  tap text "Close"; sleep 2
-  has id tab_gym_train || { adb shell input keyevent KEYCODE_BACK; sleep 1; tap text "Close"; sleep 2; }
+  has text "Close" && { tap text "Close"; sleep 2; }
+  # Back to the top of the Gym page, where the tabs are
+  adb shell input swipe 500 600 500 1800 300; sleep 1; adb shell input swipe 500 600 500 1800 300; sleep 1
   # Train: a top set with RPE, then a superset
   tap id tab_gym_train; sleep 2
   tap id btn_start_workout; sleep 2
