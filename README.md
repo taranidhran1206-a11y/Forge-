@@ -68,15 +68,36 @@ Get your free key at [Google AI Studio](https://aistudio.google.com/apikey).
 
 ---
 
+## 🌐 Forge on the web
+
+The website is Forge 2.4 for the browser: the same look as the phone app, with Today, Focus, Coach, Rank,
+Reflect, Plan, the gym log (muscle map, routines, supersets, set types, RPE, notes, plate calculator,
+records, recovery, share picture), Fuel (snap, describe, scan, goals), Hercules' verdict and Physique.
+
+Sign in with Google on the Rank page and it syncs both ways with the phone through the same Firebase
+project, in the phone's own format (`users/{uid}/{table}/{doc}`). The alarm, the time tracker, app nudges
+and the Now Bar need Android, so they stay on the phone.
+
+Plain HTML, CSS and JavaScript modules, no build step:
+
+| Path | What it is |
+|------|-----------|
+| `index.html`, `web/` | the website |
+| `web/js/sync.js` | sync with the phone (test: `node scripts/web_sync_test.mjs`) |
+| `web/js/firebase-config.js` | made by `python3 scripts/web_config.py` from `android/firebase.properties` |
+| `web/js/vendor/firebase.js` | Firebase SDK, rebuilt by `scripts/web_firebase.sh` |
+| `web/js/muscle-shapes.js`, `web/js/icons.js` | made by `scripts/musclemap.py` and `scripts/web_icons.py` |
+| `classic/` | the old website, kept as it was |
+
+For Google sign-in to work on the website, the site's domain has to be listed in the Firebase console
+under Authentication → Settings → Authorized domains.
+
+---
+
 ## 🚀 Deploy
 
-Connected to **Netlify** for auto-deploy on push.
-
-| Setting | Value |
-|---------|-------|
-| Build command | `npm run build` |
-| Publish directory | `dist` |
-| Environment variable | `VITE_GEMINI_API_KEY` |
+Connected to **Netlify** for auto-deploy on push. `netlify.toml` publishes the repo root as it is
+(no build).
 
 **Live:** [idyllic-buttercream-e7f30a.netlify.app](https://idyllic-buttercream-e7f30a.netlify.app)
 

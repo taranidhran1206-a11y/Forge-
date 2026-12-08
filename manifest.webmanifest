@@ -1,0 +1,15 @@
+{
+  "name": "Forge",
+  "short_name": "Forge",
+  "description": "Labors, focus, the gym log, fuel and Hercules. Syncs with the Forge app on your phone.",
+  "start_url": "./#/today",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0A0A0A",
+  "theme_color": "#0A0A0A",
+  "icons": [
+    { "src": "web/img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "web/img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "web/img/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
