@@ -467,7 +467,7 @@ tap id btn_check_update; sleep 6; shot 12d_update_checked; alive "check for upda
 st=$(text_of tv_update_status); if [ -n "$st" ]; then note "PASS     update check: $st"; else note "FAIL     no update status"; fi
 # A pretend newer Forge (the real release APK, numbered 99) taken up to Android's install prompt.
 # The debug build has a different key, so Android refuses the last step here; that part is expected.
-latest=$(curl -sL --max-time 30 https://github.com/taranidhran1206-a11y/Forge-/releases/latest/download/latest.json || true)
+latest=$(curl -sL --max-time 30 https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/latest.json || true)
 if echo "$latest" | grep -q versionCode; then
   python3 - "$OUT/update_prefs.xml" "$latest" <<'PY'
 import html, json, sys, time

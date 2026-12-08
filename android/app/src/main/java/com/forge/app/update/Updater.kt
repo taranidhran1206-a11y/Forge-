@@ -39,14 +39,18 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
- * Forge updates itself: it reads latest.json from the newest GitHub release, downloads the APK,
+ * Forge updates itself: it reads latest.json (from the repo's updates branch), downloads the APK,
  * checks its SHA-256 and hands it to Android's installer, which updates Forge in place and keeps
  * every bit of data. Android only accepts it if it's signed with Forge's own key, so a bad file
  * can't replace the app. The APK is deleted once the new version runs.
  */
 object Updater {
 
-    private const val LATEST = "https://github.com/taranidhran1206-a11y/Forge-/releases/latest/download/latest.json"
+    /** Where new versions are published: the repo's updates branch, or a GitHub release. The newest wins. */
+    private val SOURCES = listOf(
+        "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/latest.json",
+        "https://github.com/taranidhran1206-a11y/Forge-/releases/latest/download/latest.json"
+    )
     private const val PREFS = "forge_update"
     private const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
     const val ACTION_STATUS = "com.forge.app.update.STATUS"
@@ -88,14 +92,12 @@ object Updater {
     /** Asks GitHub for the newest release; null when Forge is up to date or offline. */
     suspend fun check(c: Context, force: Boolean = false): Release? = withContext(Dispatchers.IO) {
         if (!force && System.currentTimeMillis() - lastChecked(c) < CHECK_EVERY_MS) return@withContext pending(c)
-        try {
-            val text = get(LATEST)
-            val r = Release.from(text) ?: return@withContext pending(c)
-            prefs(c).edit().putString("latest", r.toJson()).putLong("checked_at", System.currentTimeMillis()).apply()
-            r.takeIf { it.versionCode > BuildConfig.VERSION_CODE }
-        } catch (_: Exception) {
-            pending(c)
+        val found = SOURCES.mapNotNull { url ->
+            try { Release.from(get(url)) } catch (_: Exception) { null }
         }
+        val r = found.maxByOrNull { it.versionCode } ?: return@withContext pending(c)
+        prefs(c).edit().putString("latest", r.toJson()).putLong("checked_at", System.currentTimeMillis()).apply()
+        r.takeIf { it.versionCode > BuildConfig.VERSION_CODE }
     }
 
     private fun open(url: String): HttpURLConnection {
