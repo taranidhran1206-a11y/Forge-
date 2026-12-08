@@ -1,0 +1,8 @@
+{
+ "versionCode": 41,
+ "versionName": "2.4.2",
+ "apk": "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/Forge-v2.4.2.apk",
+ "sha256": "b1712c6a62924daa06ac401cc2c57562622b2af7b9062dad46d82b8005d05666",
+ "size": 33170188,
+ "notes": "Forge updates itself now: no more downloading and reinstalling.\nGym log redesign: muscle map, supersets, top sets, RPE, notes, plate calculator, share card.\nAlarm: your own sound, snooze rules, steps, scan, typing and memory missions, bedtime and an are-you-awake check.\nToday's plan and the focus timer are ready for the lock screen Now Bar."
+}
