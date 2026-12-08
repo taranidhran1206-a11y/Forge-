@@ -1,6 +1,8 @@
 package com.forge.app.focus
 
 import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -11,6 +13,7 @@ import android.os.Process
 import androidx.lifecycle.MutableLiveData
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -40,7 +43,9 @@ object Distraction {
 
     data class Today(
         val secondsByApp: Map<String, Int>,
-        val nudges: Int
+        val nudges: Int,
+        /** Times a stop screen ended with "Leave". */
+        val walkedAway: Int = 0
     ) {
         val totalSeconds: Int get() = secondsByApp.values.sum()
     }
@@ -55,7 +60,7 @@ object Distraction {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    private fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
     // --- Settings ---
 
@@ -65,11 +70,57 @@ object Distraction {
         prefs(context).edit().putBoolean("enabled", enabled).apply()
     }
 
-    /** Minutes in a distracting app before the first nudge, outside a focus session. */
-    fun thresholdMinutes(context: Context): Int = prefs(context).getInt("threshold_min", 3)
+    /**
+     * Nudges run themselves, like AppBlock's time nudge: nothing to pick. The pill comes at every
+     * [PILL_EVERY_MIN] minutes an app has had today (5, 10, 15 …). Once the app passes its stop-screen
+     * time, it gets the stop screen on opening it, then again every [STOP_EVERY_MIN] minutes.
+     */
+    const val PILL_EVERY_MIN = 5
+    const val STOP_EVERY_MIN = 10
 
-    fun setThresholdMinutes(context: Context, minutes: Int) {
-        prefs(context).edit().putInt("threshold_min", minutes).apply()
+    /** The emulator test's 2-minute stop screen runs everything on a 1-minute clock. */
+    fun pillEverySeconds(context: Context): Int = if (stopAfterMinutes(context) == 2) 60 else PILL_EVERY_MIN * 60
+    fun stopEverySeconds(context: Context): Int = if (stopAfterMinutes(context) == 2) 60 else STOP_EVERY_MIN * 60
+
+    /**
+     * Once one app has had this many minutes today, its nudges become the stop screen (the first one
+     * straight away). Before that they're the pill. 0 = pills only. 2 is for the emulator test.
+     */
+    val STOP_AFTER = listOf(0, 20, 30)
+
+    fun stopAfterMinutes(context: Context): Int = prefs(context).getInt("stop_after_min", 30)
+
+    fun setStopAfterMinutes(context: Context, minutes: Int) {
+        prefs(context).edit().putInt("stop_after_min", minutes.coerceIn(0, 240)).apply()
+    }
+
+    // --- What the tracker is doing right now (same process, so the Focus screen can show it) ---
+
+    /** When the tracker last looked at the screen; 0 if it hasn't run since Forge started. */
+    @Volatile var lastTickAt = 0L
+    /** The app it's counting a stretch for, and how long that stretch is. */
+    @Volatile var streakLabel: String? = null
+    @Volatile var streakSeconds = 0
+
+    /** Remembers the last nudge ("pill over Instagram"), so the Focus screen can say what happened. */
+    fun recordNudge(context: Context, what: String) {
+        prefs(context).edit().putLong("last_nudge_at", System.currentTimeMillis()).putString("last_nudge", what).apply()
+    }
+
+    fun lastNudge(context: Context): Pair<Long, String>? {
+        val p = prefs(context)
+        val at = p.getLong("last_nudge_at", 0L)
+        val what = p.getString("last_nudge", null)
+        return if (at > 0 && what != null) at to what else null
+    }
+
+    /** Your goals, one per line, for Hercules to bring up in nudges. */
+    fun goals(context: Context): List<String> =
+        (prefs(context).getString("goals", "") ?: "").lines().map { it.trim() }.filter { it.isNotEmpty() }.take(5)
+
+    fun setGoals(context: Context, text: String) {
+        val clean = text.lines().map { it.trim().take(60) }.filter { it.isNotEmpty() }.take(5).joinToString("\n")
+        prefs(context).edit().putString("goals", clean).apply()
     }
 
     fun snoozedUntil(context: Context): Long = prefs(context).getLong("snoozed_until", 0L)
@@ -159,7 +210,20 @@ object Distraction {
             json.keys().forEach { key -> map[key] = json.optInt(key, 0) }
         } catch (_: Exception) {
         }
-        return Today(map, p.getInt("nudges", 0))
+        return Today(map, p.getInt("nudges", 0), p.getInt("walked_away", 0))
+    }
+
+    @Synchronized
+    fun addWalkedAway(context: Context) {
+        val day = today(context)
+        val p = prefs(context)
+        val e = p.edit().putInt("walked_away", day.walkedAway + 1)
+        if (p.getString("date", "") != todayKey()) {
+            // first thing today: start the day's numbers fresh
+            e.putString("date", todayKey()).putString("seconds", "{}").putInt("nudges", 0)
+        }
+        e.apply()
+        live.postValue(System.currentTimeMillis())
     }
 
     @Synchronized
@@ -174,7 +238,48 @@ object Distraction {
             .putString("date", todayKey())
             .putString("seconds", json.toString())
             .putInt("nudges", day.nudges + nudges)
+            .putInt("walked_away", day.walkedAway)
             .apply()
+    }
+
+    /**
+     * Time on the phone today, every app but the home screen: added up from Android's own
+     * record of which app was in front (needs Usage access). 0 when that isn't available.
+     */
+    fun screenTimeSeconds(context: Context): Int {
+        if (!hasUsageAccess(context)) return 0
+        return try {
+            val usage = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+            val midnight = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val now = System.currentTimeMillis()
+            val home = context.packageManager.resolveActivity(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY
+            )?.activityInfo?.packageName
+            val events = usage.queryEvents(midnight, now)
+            val event = UsageEvents.Event()
+            var front: String? = null
+            var since = 0L
+            var total = 0L
+            fun close(at: Long) {
+                if (front != null && front != home && front != "com.android.systemui") total += (at - since).coerceAtLeast(0L)
+                front = null
+            }
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                when (event.eventType) {
+                    1 -> { close(event.timeStamp); front = event.packageName; since = event.timeStamp } // resumed
+                    2, 23 -> if (event.packageName == front) close(event.timeStamp)                   // paused, stopped
+                    16 -> close(event.timeStamp)                                                       // screen off
+                }
+            }
+            close(now)
+            (total / 1000).toInt()
+        } catch (_: Exception) {
+            0
+        }
     }
 
     fun minutesText(seconds: Int): String {

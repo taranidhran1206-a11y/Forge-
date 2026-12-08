@@ -81,6 +81,15 @@ class MainActivity : AppCompatActivity() {
         }
         // Send this session's changes to other devices
         com.forge.app.sync.SyncWorker.kick(this, force = true)
+
+        // Updates: tidy the last download, check now and then, and offer a newer Forge
+        com.forge.app.update.Updater.cleanUp(this)
+        com.forge.app.update.Updater.schedule(this)
+        val fromNotification = intent?.getBooleanExtra("forge_update", false) == true
+        lifecycleScope.launch {
+            val r = com.forge.app.update.Updater.check(this@MainActivity, force = fromNotification) ?: return@launch
+            if (!isFinishing) com.forge.app.update.Updater.prompt(this@MainActivity, lifecycleScope, r, always = fromNotification)
+        }
     }
 
     override fun onResume() {

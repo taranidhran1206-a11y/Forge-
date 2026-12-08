@@ -32,7 +32,14 @@ object PlanCard {
     @Volatile
     var focusActive = false
 
-    fun promoteExtras(): Bundle = Bundle().apply { putBoolean(EXTRA_PROMOTE, true) }
+    /**
+     * Asks Android 16+ to promote the notification to a Live Update (status bar chip, lock screen,
+     * Samsung's Now Bar). [short] is the few characters on the chip, e.g. "1/4".
+     */
+    fun promoteExtras(short: String? = null): Bundle = Bundle().apply {
+        putBoolean(EXTRA_PROMOTE, true)
+        if (!short.isNullOrBlank()) putString(com.forge.app.update.LiveNotif.EXTRA_SHORT_TEXT, short)
+    }
 
     /** Open labors for today, in order, from the same data the widgets use. */
     fun openLabors(context: Context): List<TodayPlanWidget.WidgetLabor> {
@@ -78,7 +85,7 @@ object PlanCard {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
                 .setContentIntent(openApp(app))
-                .addExtras(promoteExtras())
+                .addExtras(promoteExtras(short = if (open.isEmpty()) "Done" else "$done/${all.size}"))
 
             // Tick the next labor straight from the lock screen, like the widget does
             open.firstOrNull()?.takeIf { it.id > 0L }?.let { next ->

@@ -3,6 +3,7 @@ package com.forge.app.ui.gym
 import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.TextWatcher
@@ -16,13 +17,15 @@ import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.forge.app.R
+import com.forge.app.gym.Equipment
+import com.forge.app.gym.ExerciseNote
 import com.forge.app.gym.ExercisePhotos
 import com.forge.app.gym.GymCatalogue
 import com.forge.app.gym.GymDatabase
 import com.forge.app.gym.Muscles
+import com.forge.app.gym.SetWithDate
 import com.forge.app.gym.Strength
 import com.forge.app.ui.kit.Kit
-import com.forge.app.ui.kit.Spark
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -31,7 +34,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** The exercise page (photos, muscles, how-to, your history, variations) and the exercise picker. */
+/** The exercise page (summary, history, how-to) and the exercise picker and browser. */
 object ExerciseUi {
 
     /** A rounded photo box that flips between the start and end photos. */
@@ -54,6 +57,35 @@ object ExerciseUi {
         return frame
     }
 
+    private fun fallback(name: String, group: String = "Other") =
+        GymCatalogue.Exercise(name, group, emptyList(), emptyList(), "", "", "strength", "", emptyList())
+
+    /** The muscles an exercise works, front and back, with a key underneath. */
+    fun musclesCard(c: Context, ex: GymCatalogue.Exercise, heightDp: Int = 250): LinearLayout {
+        val card = Kit.card(c, bottom = 12)
+        val (main, also) = Muscles.regions(ex, ex.group)
+        card.addView(MuscleMapView(c).apply {
+            id = R.id.mm_exercise
+            side = MuscleMapView.Side.BOTH
+            show(main, also)
+            contentDescription = "Muscles worked: " + (ex.primary + ex.secondary).joinToString(", ")
+        }, Kit.lp(h = Kit.dp(c, heightDp), bottom = Kit.dp(c, 10)))
+        fun key(color: Int, label: String, value: String) {
+            if (value.isBlank()) return
+            card.addView(LinearLayout(c).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, Kit.dp(c, 3), 0, Kit.dp(c, 3))
+                addView(Kit.dot(c, color, 10))
+                addView(Kit.sub(c, label, Kit.FG2), LinearLayout.LayoutParams(Kit.dp(c, 92), ViewGroup.LayoutParams.WRAP_CONTENT))
+                addView(Kit.body(c, value), Kit.weight())
+            })
+        }
+        key(MuscleMapView.MAIN, "Main", ex.primary.joinToString(", ") { cap(it) }.ifBlank { ex.group })
+        key(MuscleMapView.ALSO, "Also works", ex.secondary.joinToString(", ") { cap(it) })
+        return card
+    }
+
     fun show(
         c: Context,
         scope: CoroutineScope,
@@ -61,80 +93,206 @@ object ExerciseUi {
         swapLabel: String? = null,
         onSwap: ((GymCatalogue.Exercise) -> Unit)? = null
     ) {
-        val ex = GymCatalogue.find(c, name)
-            ?: GymCatalogue.Exercise(name, "Other", emptyList(), emptyList(), "", "", "strength", "", emptyList())
+        val ex = GymCatalogue.find(c, name) ?: fallback(name)
         var dialog: Dialog? = null
         val (root, page) = Kit.sheet(c, ex.group, ex.name) { dialog?.dismiss() }
-
-        if (ex.hasPhotos) page.addView(photoBox(c, ex))
-
-        // What it works and with what
-        val facts = Kit.card(c)
-        fun fact(k: String, v: String) { if (v.isNotBlank()) facts.addView(Kit.twoColumn(c, k, v)) }
-        fact("Main muscles", ex.primary.joinToString(", ") { cap(it) })
-        fact("Also works", ex.secondary.joinToString(", ") { cap(it) })
-        fact("Equipment", cap(ex.equipment))
-        fact("Level", cap(ex.level))
-        if (facts.childCount > 0) page.addView(facts)
+        val dao = GymDatabase.get(c).gymDao()
 
         if (onSwap != null) {
             page.addView(Kit.accent(c, swapLabel ?: "Use this exercise") { dialog?.dismiss(); onSwap(ex) })
         }
+        val tabsBox = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        val body = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(tabsBox)
+        page.addView(body)
 
-        if (ex.instructions.isNotEmpty()) {
-            page.addView(Kit.label(c, "How to do it"))
-            val how = Kit.card(c, bottom = 18)
-            ex.instructions.forEachIndexed { i, step ->
-                how.addView(LinearLayout(c).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    setPadding(0, Kit.dp(c, 4), 0, Kit.dp(c, 4))
-                    addView(Kit.mono(c, "${i + 1}", Kit.RED_TEXT).apply { minWidth = Kit.dp(c, 22) })
-                    addView(Kit.body(c, step), Kit.weight())
-                })
-            }
-            page.addView(how)
+        var tab = 0
+        var history: List<SetWithDate> = emptyList()
+        var notes: List<ExerciseNote> = emptyList()
+        var metric = 0
+        var renderBody: () -> Unit = {}
+
+        fun render() {
+            tabsBox.removeAllViews()
+            tabsBox.addView(GymKit.tabs(c, listOf("Summary", "History", "How to"), tab,
+                listOf(R.id.tab_ex_summary, R.id.tab_ex_history, R.id.tab_ex_howto)) { tab = it; render() })
+            renderBody()
         }
 
-        // Your numbers
-        val mine = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
-        page.addView(mine)
-        scope.launch {
-            val history = withContext(Dispatchers.IO) { GymDatabase.get(c).gymDao().historyOf(ex.name) }
-            if (history.isEmpty()) return@launch
-            mine.addView(Kit.label(c, "Your history"))
-            val card = Kit.card(c, bottom = 18)
-            val best = history.filter { it.setType != "warmup" }.maxByOrNull { it.weightKg }
-            val bestE = history.maxOf { Strength.e1rm(it.weightKg, it.reps) }
-            if (best != null) card.addView(Kit.twoColumn(c, "Heaviest set", "${Strength.kg(best.weightKg)} × ${best.reps}", bold = true))
-            card.addView(Kit.twoColumn(c, "Estimated 1-rep max", Strength.kg(bestE)))
-            val sessions = history.groupBy { it.workoutId }.values.sortedBy { it.first().startedAt }
-            if (sessions.size >= 2) {
-                card.addView(Spark(c, sessions.map { s -> s.maxOf { Strength.e1rm(it.weightKg, it.reps) } })
-                    .apply { layoutParams = Kit.lp(h = Kit.dp(c, 56), top = Kit.dp(c, 6), bottom = Kit.dp(c, 6)) })
+        fun summary() {
+            body.addView(musclesCard(c, ex))
+            val facts = Kit.card(c)
+            fun fact(k: String, v: String) { if (v.isNotBlank()) facts.addView(Kit.twoColumn(c, k, v)) }
+            fact("Equipment", cap(ex.equipment))
+            fact("Type", cap(ex.mechanic))
+            fact("Level", cap(ex.level))
+            if (facts.childCount > 0) body.addView(facts)
+
+            val pinned = notes.firstOrNull { it.workoutId == null }
+            val noteCard = Kit.card(c, vertical = false).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setOnClickListener {
+                    GymKit.editNote(c, "Note for ${ex.name}", pinned?.text ?: "", "Seat height, grip, cues…") { text ->
+                        scope.launch {
+                            withContext(Dispatchers.IO) { saveNote(c, ex.name, null, text) }
+                            notes = withContext(Dispatchers.IO) { dao.notesOn(ex.name) }
+                            render()
+                        }
+                    }
+                }
             }
-            val fmt = SimpleDateFormat("MMM d", Locale.getDefault())
-            sessions.takeLast(5).reversed().forEach { s ->
+            val noteCol = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+            noteCol.addView(Kit.label(c, "Pinned note", bottom = 0))
+            noteCol.addView(Kit.body(c, pinned?.text ?: "Add a note that shows every time you do this", if (pinned == null) Kit.FG2 else Kit.FG))
+            noteCard.addView(noteCol, Kit.weight())
+            noteCard.addView(Kit.chevron(c))
+            body.addView(noteCard)
+
+            val work = history.filter { it.setType != "warmup" && it.reps > 0 }
+            if (work.isEmpty()) {
+                body.addView(Kit.label(c, "Your records"))
+                body.addView(Kit.card(c, bottom = 18).apply {
+                    addView(Kit.sub(c, "Log this exercise and your records, chart and history show up here."))
+                })
+                return
+            }
+            val sessions = work.groupBy { it.workoutId }.values.sortedBy { it.first().startedAt }
+
+            body.addView(Kit.label(c, "Records"))
+            val rec = Kit.card(c, bottom = 18)
+            val heaviest = work.maxBy { it.weightKg }
+            val bestE = work.maxBy { Strength.e1rm(it.weightKg, it.reps) }
+            val bestSet = work.maxBy { it.weightKg * it.reps }
+            val mostReps = work.maxBy { it.reps }
+            val bestSession = sessions.maxBy { s -> s.sumOf { it.weightKg * it.reps } }
+            val d = SimpleDateFormat("MMM d", Locale.getDefault())
+            fun row(k: String, v: String, at: Long) = rec.addView(Kit.twoColumn(c, k, "$v  ·  ${d.format(Date(at))}"))
+            row("Heaviest weight", "${Strength.kg(heaviest.weightKg)} × ${heaviest.reps}", heaviest.startedAt)
+            row("Best est. 1RM", Strength.kg(Strength.e1rm(bestE.weightKg, bestE.reps)), bestE.startedAt)
+            row("Best set volume", "${Strength.kg(bestSet.weightKg * bestSet.reps)}", bestSet.startedAt)
+            row("Most reps", "${mostReps.reps} at ${Strength.kg(mostReps.weightKg)}", mostReps.startedAt)
+            row("Best session", Strength.kg(bestSession.sumOf { it.weightKg * it.reps }), bestSession.first().startedAt)
+            rec.addView(Kit.twoColumn(c, "Sessions logged", sessions.size.toString()))
+            body.addView(rec)
+
+            body.addView(Kit.label(c, "Progress"))
+            val chartCard = Kit.card(c, bottom = 18)
+            val (chipScroll, chips) = Kit.chipRow(c)
+            chartCard.addView(chipScroll)
+            val metrics = listOf("Est. 1RM", "Heaviest", "Session volume", "Best reps")
+            val chart = ChartView(c) { v -> if (metric == 3) v.toInt().toString() else Strength.plain(v) }
+            chartCard.addView(chart, Kit.lp(h = Kit.dp(c, 190)))
+            fun plot() {
+                chips.removeAllViews()
+                metrics.forEachIndexed { i, m -> chips.addView(Kit.chip(c, m, i == metric) { metric = i; plot() }) }
+                chart.set(sessions.map { s ->
+                    s.first().startedAt to when (metric) {
+                        0 -> s.maxOf { Strength.e1rm(it.weightKg, it.reps) }
+                        1 -> s.maxOf { it.weightKg }
+                        2 -> s.sumOf { it.weightKg * it.reps }
+                        else -> s.maxOf { it.reps }.toDouble()
+                    }
+                }.takeLast(40))
+            }
+            plot()
+            body.addView(chartCard)
+
+            // Best weight you've lifted for each rep count
+            val repRows = listOf(1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20).mapNotNull { r ->
+                work.filter { it.reps >= r }.maxByOrNull { it.weightKg }?.let { r to it }
+            }.distinctBy { it.second.weightKg to it.second.reps }
+            if (repRows.isNotEmpty()) {
+                body.addView(Kit.label(c, "Rep records"))
+                val reps = Kit.card(c, bottom = 18)
+                repRows.forEach { (r, s) ->
+                    reps.addView(Kit.twoColumn(c, "$r rep${if (r == 1) "" else "s"}", "${Strength.kg(s.weightKg)}  ·  ${d.format(Date(s.startedAt))}"))
+                }
+                body.addView(reps)
+            }
+        }
+
+        fun historyTab() {
+            if (history.isEmpty()) {
+                body.addView(Kit.card(c, bottom = 18).apply { addView(Kit.sub(c, "No sets of ${ex.name} yet.")) })
+                return
+            }
+            val fmt = SimpleDateFormat("EEE, MMM d yyyy", Locale.getDefault())
+            history.groupBy { it.workoutId }.values.sortedByDescending { it.first().startedAt }.take(60).forEach { s ->
+                val card = Kit.card(c, bottom = 10)
+                val best = s.filter { it.setType != "warmup" }.maxByOrNull { Strength.e1rm(it.weightKg, it.reps) }
                 card.addView(Kit.twoColumn(c, fmt.format(Date(s.first().startedAt)),
-                    s.joinToString("  ") { "${Strength.plain(it.weightKg)}×${it.reps}" }))
+                    best?.let { "e1RM ${Strength.kg(Strength.e1rm(it.weightKg, it.reps))}" } ?: "", bold = true))
+                var n = 0
+                s.forEach { set ->
+                    val t = SetTypes.of(set.setType)
+                    val label = if (t.key == "normal") { n++; "$n" } else { if (t.key != "warmup") n++; t.short }
+                    val row = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, Kit.dp(c, 3), 0, Kit.dp(c, 3)) }
+                    row.addView(GymKit.badge(c, label, t.color), LinearLayout.LayoutParams(Kit.dp(c, 28), Kit.dp(c, 24)).apply { marginEnd = Kit.dp(c, 12) })
+                    row.addView(Kit.mono(c, "${Strength.plain(set.weightKg)} kg × ${set.reps}", Kit.FG), Kit.weight())
+                    if (set.rpe > 0) row.addView(Kit.mono(c, "RPE ${Strength.plain(set.rpe)}", Kit.FG2))
+                    card.addView(row)
+                }
+                notes.firstOrNull { it.workoutId == s.first().workoutId }?.let { card.addView(Kit.sub(c, "“${it.text}”").apply { setPadding(0, Kit.dp(c, 6), 0, 0) }) }
+                body.addView(card)
             }
-            mine.addView(card)
         }
 
-        // Other ways to hit the same muscle
-        val vars = GymCatalogue.variations(c, ex)
-        if (vars.isNotEmpty()) {
-            page.addView(Kit.label(c, "Variations"))
-            val list = Kit.card(c, bottom = 18).apply { setPadding(paddingLeft, Kit.dp(c, 6), paddingRight, Kit.dp(c, 6)) }
-            vars.forEach { v ->
-                list.addView(resultRow(c, v) {
-                    dialog?.dismiss()
-                    show(c, scope, v.name, swapLabel, onSwap)
-                })
+        fun howTo() {
+            if (ex.hasPhotos) body.addView(photoBox(c, ex))
+            if (ex.instructions.isNotEmpty()) {
+                val how = Kit.card(c, bottom = 18)
+                ex.instructions.forEachIndexed { i, step ->
+                    how.addView(LinearLayout(c).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        setPadding(0, Kit.dp(c, 5), 0, Kit.dp(c, 5))
+                        addView(Kit.mono(c, "${i + 1}", Kit.RED_TEXT).apply { minWidth = Kit.dp(c, 22) })
+                        addView(Kit.body(c, step), Kit.weight())
+                    })
+                }
+                body.addView(how)
+            } else if (!ex.hasPhotos) {
+                body.addView(Kit.card(c, bottom = 18).apply { addView(Kit.sub(c, "No how-to for this one yet. The muscles it works are on the Summary tab.")) })
             }
-            page.addView(list)
+            val vars = GymCatalogue.variations(c, ex)
+            if (vars.isNotEmpty()) {
+                body.addView(Kit.label(c, "Variations"))
+                val list = Kit.card(c, bottom = 18).apply { setPadding(paddingLeft, Kit.dp(c, 6), paddingRight, Kit.dp(c, 6)) }
+                vars.forEach { v ->
+                    list.addView(resultRow(c, v) {
+                        dialog?.dismiss()
+                        show(c, scope, v.name, swapLabel, onSwap)
+                    })
+                }
+                body.addView(list)
+            }
+            if (ex.hasPhotos) body.addView(Kit.sub(c, "Photos and how-to: Free Exercise DB (public domain)").apply { gravity = Gravity.CENTER })
         }
-        if (ex.hasPhotos) page.addView(Kit.sub(c, "Photos and how-to: Free Exercise DB (public domain)").apply { gravity = Gravity.CENTER })
+
+        fun renderBodyNow() {
+            body.removeAllViews()
+            when (tab) { 0 -> summary(); 1 -> historyTab(); else -> howTo() }
+        }
+        renderBody = { renderBodyNow() }
+        render()
+        scope.launch {
+            val (h, n) = withContext(Dispatchers.IO) { dao.historyOf(ex.name) to dao.notesOn(ex.name) }
+            history = h
+            notes = n
+            renderBodyNow()
+        }
         dialog = Kit.showFull(c, root)
+    }
+
+    /** Saves a note: pinned when [workoutId] is null. An empty note deletes it. */
+    suspend fun saveNote(c: Context, exercise: String, workoutId: Long?, text: String) {
+        val dao = GymDatabase.get(c).gymDao()
+        val existing = if (workoutId == null) dao.pinnedNote(exercise) else dao.sessionNote(exercise, workoutId)
+        when {
+            text.isBlank() && existing != null -> dao.deleteNote(existing.id)
+            text.isBlank() -> Unit
+            existing != null -> dao.updateNote(existing.copy(text = text, updatedAt = System.currentTimeMillis()))
+            else -> dao.insertNote(ExerciseNote(exercise = exercise, workoutId = workoutId, text = text))
+        }
     }
 
     private fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
@@ -146,42 +304,31 @@ object ExerciseUi {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, Kit.dp(c, 8), 0, Kit.dp(c, 8))
             layoutParams = Kit.lp()
+            contentDescription = ex.name
             setOnClickListener { onClick() }
         }
-        val thumb = ImageView(c).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply { setColor(0xFF1E1E1E.toInt()); cornerRadius = Kit.dpf(c, 10f) }
-            clipToOutline = true
-            contentDescription = null
-        }
-        row.addView(thumb, LinearLayout.LayoutParams(Kit.dp(c, 44), Kit.dp(c, 44)).apply { marginEnd = Kit.dp(c, 12) })
-        bindThumb(thumb, ex)
+        row.addView(GymKit.thumb(c, ex, ex.name, 48))
         val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(Kit.body(c, ex.name).apply { setTypeface(typeface, android.graphics.Typeface.BOLD) })
+        col.addView(Kit.body(c, ex.name).apply { setTypeface(typeface, Typeface.BOLD) })
         col.addView(Kit.sub(c, ex.subtitle))
         row.addView(col, Kit.weight())
         return row
     }
 
-    private fun bindThumb(thumb: ImageView, ex: GymCatalogue.Exercise) {
-        thumb.setImageDrawable(null)
-        thumb.tag = ex.imageId
-        if (!ex.hasPhotos) return
-        ExercisePhotos.get(thumb.context, ex.imageId, 0) { bmp ->
-            if (thumb.tag == ex.imageId && bmp != null) thumb.setImageBitmap(bmp)
-        }
-    }
-
     /**
-     * Full-screen picker: search, muscle chips, results with photos.
+     * Full-screen list: search, muscle and equipment chips, results with photos.
      * [first] shows at the top before searching (for swaps: the variations).
+     * With [browse], tapping an exercise opens its page instead of picking it.
      */
     fun pick(
         c: Context,
         heading: String,
         first: List<GymCatalogue.Exercise> = emptyList(),
         firstLabel: String = "Suggested",
-        onPick: (GymCatalogue.Exercise) -> Unit
+        group: String? = null,
+        equipment: String? = null,
+        browse: CoroutineScope? = null,
+        onPick: (GymCatalogue.Exercise) -> Unit = {}
     ) {
         var dialog: Dialog? = null
         val root = LinearLayout(c).apply {
@@ -203,9 +350,13 @@ object ExerciseUi {
         val search = Kit.input(c, "Search exercises, e.g. bench or chest").apply { id = R.id.et_exercise_search }
         root.addView(search)
         val (chipScroll, chips) = Kit.chipRow(c)
+        chipScroll.layoutParams = Kit.lp(bottom = Kit.dp(c, 6))
         root.addView(chipScroll)
+        val (eqScroll, eqChips) = Kit.chipRow(c)
+        root.addView(eqScroll)
 
-        var group: String? = null
+        var muscle: String? = group
+        var kit: String? = equipment
         var query = ""
         val items = mutableListOf<Any>() // String = section label, Exercise = row, Pair = custom
         val adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -225,7 +376,10 @@ object ExerciseUi {
                     is GymCatalogue.Exercise -> {
                         val box = holder.itemView as LinearLayout
                         box.removeAllViews()
-                        box.addView(resultRow(c, item) { dialog?.dismiss(); onPick(item) })
+                        box.addView(resultRow(c, item) {
+                            if (browse != null) show(c, browse, item.name)
+                            else { dialog?.dismiss(); onPick(item) }
+                        })
                     }
                     is Pair<*, *> -> {
                         val box = holder.itemView as LinearLayout
@@ -234,11 +388,11 @@ object ExerciseUi {
                         box.addView(LinearLayout(c).apply {
                             orientation = LinearLayout.VERTICAL
                             setPadding(0, Kit.dp(c, 10), 0, Kit.dp(c, 10))
-                            addView(Kit.body(c, "Add \"$name\"").apply { setTypeface(typeface, android.graphics.Typeface.BOLD) })
+                            addView(Kit.body(c, "Add \"$name\"").apply { setTypeface(typeface, Typeface.BOLD) })
                             addView(Kit.sub(c, "Your own exercise"))
                             setOnClickListener {
                                 dialog?.dismiss()
-                                onPick(GymCatalogue.Exercise(name, group ?: "Other", emptyList(), emptyList(), "", "", "strength", "", emptyList()))
+                                onPick(fallback(name, muscle ?: "Other"))
                             }
                         })
                     }
@@ -256,24 +410,30 @@ object ExerciseUi {
         fun refresh() {
             items.clear()
             val q = query.trim()
-            if (q.isEmpty() && group == null && first.isNotEmpty()) {
+            if (q.isEmpty() && muscle == null && kit == null && first.isNotEmpty()) {
                 items.add(firstLabel)
                 items.addAll(first)
                 items.add("All exercises")
             }
-            val results = GymCatalogue.search(c, q, group, limit = if (q.isEmpty()) 120 else 80)
-            if (q.length >= 2 && results.none { it.name.equals(q, true) }) items.add(GymCatalogue.titleCase(q) to true)
+            val results = GymCatalogue.search(c, q, muscle, limit = if (q.isEmpty()) 200 else 100, equipment = kit)
+            if (browse == null && q.length >= 2 && results.none { it.name.equals(q, true) }) items.add(GymCatalogue.titleCase(q) to true)
+            if (q.isEmpty() && (muscle != null || kit != null)) items.add("${results.size}${if (results.size >= 200) "+" else ""} exercises")
             items.addAll(results)
-            if (results.isEmpty() && q.isNotEmpty()) items.add("Nothing matches. Add it as your own exercise above.")
+            if (results.isEmpty() && q.isNotEmpty()) items.add(if (browse == null) "Nothing matches. Add it as your own exercise above." else "Nothing matches")
             adapter.notifyDataSetChanged()
             list.scrollToPosition(0)
         }
 
         fun renderChips() {
             chips.removeAllViews()
-            chips.addView(Kit.chip(c, "All", group == null) { group = null; renderChips(); refresh() })
-            (Muscles.GROUPS + "Cardio").forEach { g ->
-                chips.addView(Kit.chip(c, g, group == g) { group = if (group == g) null else g; renderChips(); refresh() })
+            chips.addView(Kit.chip(c, "All muscles", muscle == null) { muscle = null; renderChips(); refresh() })
+            (Muscles.GROUPS + listOf("Neck", "Cardio")).forEach { g ->
+                chips.addView(Kit.chip(c, g, muscle == g) { muscle = if (muscle == g) null else g; renderChips(); refresh() })
+            }
+            eqChips.removeAllViews()
+            eqChips.addView(Kit.chip(c, "All equipment", kit == null) { kit = null; renderChips(); refresh() })
+            Equipment.ALL.forEach { k ->
+                eqChips.addView(Kit.chip(c, k.label, kit == k.key) { kit = if (kit == k.key) null else k.key; renderChips(); refresh() })
             }
         }
         renderChips()
