@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ids for screens built in code, so tests can find them -->
+    <item name="tv_gym_title" type="id" />
+    <item name="btn_start_workout" type="id" />
+    <item name="btn_add_exercise" type="id" />
+    <item name="btn_finish_workout" type="id" />
+    <item name="btn_discard_workout" type="id" />
+    <item name="tv_gym_credit" type="id" />
+    <item name="tv_active_name" type="id" />
+    <item name="tv_active_summary" type="id" />
+    <item name="tv_active_time" type="id" />
+    <item name="ll_exercises" type="id" />
+    <item name="et_exercise_search" type="id" />
+    <item name="et_set_kg" type="id" />
+    <item name="et_set_reps" type="id" />
+    <item name="btn_set_done" type="id" />
+    <item name="tv_fuel_left" type="id" />
+    <item name="btn_fuel_describe" type="id" />
+    <item name="btn_fuel_snap" type="id" />
+    <item name="btn_fuel_scan" type="id" />
+    <item name="et_fuel_describe" type="id" />
+    <item name="btn_fuel_save" type="id" />
+    <item name="btn_verdict_run" type="id" />
+    <item name="tv_verdict_score" type="id" />
+    <!-- Gym log redesign -->
+    <item name="tab_gym_train" type="id" />
+    <item name="tab_gym_explore" type="id" />
+    <item name="tab_gym_progress" type="id" />
+    <item name="et_explore_search" type="id" />
+    <item name="tile_muscle_chest" type="id" />
+    <item name="mm_recovery" type="id" />
+    <item name="mm_exercise" type="id" />
+    <item name="mm_workout" type="id" />
+    <item name="tab_ex_summary" type="id" />
+    <item name="tab_ex_history" type="id" />
+    <item name="tab_ex_howto" type="id" />
+    <item name="btn_share_workout" type="id" />
+    <item name="btn_summary_done" type="id" />
+    <item name="card_rest" type="id" />
+    <item name="chip_rest" type="id" />
+    <item name="chip_plates" type="id" />
+    <item name="btn_set_type" type="id" />
+    <item name="btn_set_rpe" type="id" />
+    <!-- Alarm -->
+    <item name="btn_alarm_snooze" type="id" />
+    <item name="et_alarm_type" type="id" />
+    <item name="btn_new_alarm" type="id" />
+    <item name="btn_save_alarm" type="id" />
+    <item name="tv_alarm_next" type="id" />
+    <item name="btn_alarm_sound" type="id" />
+    <item name="sb_alarm_volume" type="id" />
+    <item name="chip_bedtime" type="id" />
+    <!-- Updates -->
+    <item name="tv_update_status" type="id" />
+    <item name="btn_update" type="id" />
+    <item name="btn_check_update" type="id" />
+    <item name="chip_dev_options" type="id" />
+</resources>

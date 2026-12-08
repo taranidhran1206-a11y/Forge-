@@ -25,7 +25,7 @@ import org.json.JSONArray
 /**
  * All-day distraction watch, in the spirit of Rize. Every few seconds it asks
  * Android which app is in front (needs Usage access). Time in distracting apps
- * is counted per app, and after a stretch in one it posts a nudge.
+ * is counted per app, and every 5 minutes an app has had today it nudges, on its own.
  *
  * During a focus session FocusService already nudges for leaving Forge, so this
  * service only counts time then and does not nudge.
@@ -43,6 +43,8 @@ class DistractionService : Service() {
 
         private const val POLL_MS = 3000L
         private const val FLUSH_EVERY_POLLS = 5
+        /** A quick trip out (a share sheet, a reply in WhatsApp, the camera) doesn't restart the count. */
+        private const val STREAK_GRACE_SECONDS = 90
 
         fun start(context: Context) {
             if (!Distraction.isEnabled(context) || !Distraction.hasUsageAccess(context)) return
@@ -68,12 +70,18 @@ class DistractionService : Service() {
     private lateinit var notifications: NotificationManager
 
     private var currentPkg: String? = null
+    private var currentClass: String? = null
+    private var awaySeconds = 0
     private var lastQueryAt = 0L
     private var streakPkg: String? = null
     private var streakSeconds = 0
     private var sinceNudgeSeconds = Int.MAX_VALUE / 2
     private var nudgesInStreak = 0
+    private var stopsInStreak = 0
     private var polls = 0
+    /** Per app, the last pill mark it got today (1 = the 5-minute pill, 2 = the 10-minute one …). */
+    private val pillMarks = mutableMapOf<String, Int>()
+    private var marksDay = ""
     private val pending = mutableMapOf<String, Int>()
     private var pendingNudges = 0
 
@@ -134,8 +142,17 @@ class DistractionService : Service() {
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             when (event.eventType) {
-                1 -> currentPkg = event.packageName // ACTIVITY_RESUMED / MOVE_TO_FOREGROUND
-                2 -> if (event.packageName == currentPkg) currentPkg = null // ACTIVITY_PAUSED
+                1 -> { // ACTIVITY_RESUMED / MOVE_TO_FOREGROUND
+                    currentPkg = event.packageName
+                    currentClass = event.className
+                }
+                // ACTIVITY_PAUSED: only the screen that's actually in front leaving counts. Moving between an
+                // app's own screens (Instagram's reels, DMs, camera) can log the old screen's pause after the
+                // new one's resume, which used to make the app look closed and restart the count every time.
+                2 -> if (event.packageName == currentPkg && (currentClass == null || event.className == currentClass)) {
+                    currentPkg = null
+                    currentClass = null
+                }
             }
         }
         lastQueryAt = now
@@ -154,6 +171,8 @@ class DistractionService : Service() {
         Distraction.currentAppLabel = if (screenInUse && pkg != null && pkg != packageName) {
             Distraction.label(this, pkg)
         } else null
+        // A pill or stop screen belongs to one app: take it down once that app isn't in front
+        NudgeOverlay.frontChanged(if (distracting) pkg else null)
 
         if (distracting) {
             pending[pkg!!] = (pending[pkg] ?: 0) + seconds
@@ -161,46 +180,99 @@ class DistractionService : Service() {
                 streakPkg = pkg
                 streakSeconds = 0
                 nudgesInStreak = 0
+                stopsInStreak = 0
                 sinceNudgeSeconds = Int.MAX_VALUE / 2
             }
+            awaySeconds = 0
             streakSeconds += seconds
             sinceNudgeSeconds += seconds
             maybeNudge(pkg)
-        } else {
-            if (streakPkg != null) notifications.cancel(NOTIF_NUDGE)
-            streakPkg = null
-            streakSeconds = 0
+        } else if (streakPkg != null) {
+            awaySeconds += seconds
+            if (awaySeconds >= STREAK_GRACE_SECONDS) {
+                notifications.cancel(NOTIF_NUDGE)
+                streakPkg = null
+                streakSeconds = 0
+            }
         }
+        Distraction.lastTickAt = System.currentTimeMillis()
+        Distraction.streakLabel = streakPkg?.let { Distraction.label(this, it) }
+        Distraction.streakSeconds = streakSeconds
 
         polls++
         if (polls % FLUSH_EVERY_POLLS == 0) flush()
     }
 
-    private fun thresholdSeconds(): Int = Distraction.thresholdMinutes(this) * 60
-
     private fun maybeNudge(pkg: String) {
         val focus = FocusState.live.value
         if (focus != null && focus.active) return // FocusService handles nudges in a session
         if (System.currentTimeMillis() < Distraction.snoozedUntil(this)) return
-        val threshold = thresholdSeconds()
-        if (streakSeconds < threshold || sinceNudgeSeconds < threshold) return
+        val todaySeconds = (Distraction.today(this).secondsByApp[pkg] ?: 0) + (pending[pkg] ?: 0)
+        val overlay = NudgeOverlay.canShow(this)
+
+        // Marks start fresh each day. One the tracker hasn't seen yet today (it was just restarted)
+        // starts at the time already spent, so a restart doesn't throw a pill at you
+        val day = Distraction.todayKey()
+        if (day != marksDay) {
+            marksDay = day
+            pillMarks.clear()
+        }
+        val pillEvery = Distraction.pillEverySeconds(this)
+        val mark = todaySeconds / pillEvery
+        val lastMark = pillMarks.getOrPut(pkg) { mark }
+
+        // Past the stop-screen time today, the stop screen: straight away on opening the app,
+        // then every 10 minutes you keep going. Before that, a pill at each 5 minutes.
+        val stopAfter = Distraction.stopAfterMinutes(this) * 60
+        val stopScreen = overlay && stopAfter > 0 && todaySeconds >= stopAfter
+        val due = if (stopScreen) {
+            stopsInStreak == 0 || sinceNudgeSeconds >= Distraction.stopEverySeconds(this)
+        } else {
+            mark > lastMark && sinceNudgeSeconds >= 60
+        }
+        if (!due) return
+        pillMarks[pkg] = mark
 
         sinceNudgeSeconds = 0
         nudgesInStreak++
         pendingNudges++
+        if (stopScreen) stopsInStreak++
         val label = Distraction.label(this, pkg)
-        val todaySeconds = (Distraction.today(this).secondsByApp[pkg] ?: 0) + (pending[pkg] ?: 0)
         val next = nextOpenLabor()
-        val title = when (nudgesInStreak) {
-            1 -> "${Distraction.minutesText(streakSeconds)} on $label"
-            2 -> "Still on $label. ${Distraction.minutesText(streakSeconds)} now."
-            else -> "$label has had ${Distraction.minutesText(streakSeconds)}. Close it."
+        val headline = NudgeWords.headline(this, label)
+        val line = NudgeWords.line(this, label, streakSeconds, nudgesInStreak)
+
+        // Drawn over the app itself when Forge may, like AppBlock's time nudge; a notification otherwise
+        if (overlay) {
+            val info = NudgeOverlay.Info(
+                pkg = pkg,
+                label = label,
+                headline = headline,
+                appSeconds = todaySeconds,
+                screenSeconds = if (stopScreen) maxOf(Distraction.screenTimeSeconds(this), todaySeconds) else 0,
+                line = line,
+                nextUp = next,
+                nudgeNumber = Distraction.today(this).nudges + pendingNudges
+            )
+            android.util.Log.i("ForgeDistraction", "nudge ${if (stopScreen) "stop" else "pill"} for $pkg at ${todaySeconds}s today, ${streakSeconds}s in a row")
+            val fallback = {
+                Distraction.recordNudge(this, "couldn't draw over $label, sent a notification")
+                postNudge("$headline · ${Distraction.minutesText(todaySeconds)}", line, next)
+            }
+            if (stopScreen) NudgeOverlay.showStop(this, info, fallback) else NudgeOverlay.showPill(this, info, fallback)
+            notifications.cancel(NOTIF_NUDGE)
+            return
         }
+        android.util.Log.i("ForgeDistraction", "nudge notification for $pkg at ${todaySeconds}s today")
+        Distraction.recordNudge(this, "notification about $label")
+        postNudge("$headline · ${Distraction.minutesText(todaySeconds)}", line, next)
+    }
+
+    private fun postNudge(title: String, line: String, next: String?) {
         val text = buildString {
-            append("${Distraction.minutesText(todaySeconds)} on $label today.")
+            append(line)
             if (next != null) append(" Next up: $next.")
         }
-
         val nudge = NotificationCompat.Builder(this, CHANNEL_NUDGE)
             .setSmallIcon(R.drawable.ic_timer)
             .setContentTitle(title)

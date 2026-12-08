@@ -29,6 +29,7 @@ import com.forge.app.focus.FocusService
 import com.forge.app.focus.Distraction
 import com.forge.app.focus.DistractionService
 import com.forge.app.focus.FocusState
+import com.forge.app.focus.NudgeOverlay
 import com.forge.app.focus.NudgeStore
 import com.forge.app.ui.ForgeViewModelFactory
 import com.forge.app.ui.today.TodayViewModel
@@ -379,20 +380,26 @@ class FocusFragment : Fragment() {
         binding.rowSetupUsage.setOnClickListener { openUsageAccess() }
         binding.rowSetupNotifications.setOnClickListener { openNotificationSettings() }
         binding.rowSetupBattery.setOnClickListener { askBatteryUnrestricted() }
+        binding.rowSetupOverlay.setOnClickListener { openOverlaySettings() }
+        // A 2-minute stop screen exists only in test builds, so the emulator test needn't wait half an hour
+        binding.chipStopTest.visibility = if (com.forge.app.BuildConfig.DEBUG) View.VISIBLE else View.GONE
+        listOf(
+            binding.chipStopOff to 0, binding.chipStop20 to 20,
+            binding.chipStop30 to 30, binding.chipStopTest to 2
+        ).forEach { (chip, minutes) ->
+            chip.setOnClickListener {
+                Distraction.setStopAfterMinutes(context, minutes)
+                if (minutes > 0 && !NudgeOverlay.canShow(context)) openOverlaySettings()
+                renderDistraction()
+            }
+        }
+        binding.btnGoals.setOnClickListener { editGoals() }
+        binding.btnPreviewNudge.setOnClickListener { previewNudge() }
         binding.btnChooseApps.setOnClickListener { showAppPicker() }
         binding.tvDistractionSettings.setOnClickListener {
             val open = binding.llDistractionSettings.visibility != View.VISIBLE
             binding.llDistractionSettings.visibility = if (open) View.VISIBLE else View.GONE
             binding.tvDistractionSettings.text = if (open) "Nudge settings  ˅" else "Nudge settings  ›"
-        }
-        listOf(
-            binding.chipNudge1 to 1, binding.chipNudge3 to 3,
-            binding.chipNudge5 to 5, binding.chipNudge10 to 10
-        ).forEach { (chip, minutes) ->
-            chip.setOnClickListener {
-                Distraction.setThresholdMinutes(context, minutes)
-                renderDistraction()
-            }
         }
         Distraction.live.observe(viewLifecycleOwner) { renderDistraction() }
     }
@@ -402,7 +409,55 @@ class FocusFragment : Fragment() {
         // Permissions may have just been granted in Settings
         val context = requireContext()
         if (Distraction.isEnabled(context)) DistractionService.start(context)
+        resumedAt = System.currentTimeMillis()
         renderDistraction()
+        liveHandler.postDelayed(liveTick, 3000)
+    }
+
+    private var resumedAt = 0L
+
+    override fun onPause() {
+        super.onPause()
+        liveHandler.removeCallbacks(liveTick)
+    }
+
+    // Keeps the card's "Watching now" line honest while the Focus screen is open
+    private val liveHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val liveTick: Runnable = object : Runnable {
+        override fun run() {
+            renderLive()
+            liveHandler.postDelayed(this, 3000)
+        }
+    }
+
+    /** Whether the tracker is actually running, and what the last nudge was. */
+    private fun renderLive() {
+        val b = _binding ?: return
+        val context = context ?: return
+        if (!Distraction.isEnabled(context) || !Distraction.hasUsageAccess(context)) {
+            b.tvDistractionLive.visibility = View.GONE
+            return
+        }
+        val now = System.currentTimeMillis()
+        val alive = now - Distraction.lastTickAt < 12_000
+        val starting = !alive && now - resumedAt < 8_000
+        val parts = mutableListOf<String>()
+        parts += when {
+            alive -> "Watching now"
+            starting -> "Starting the tracker…"
+            else -> "The tracker isn't running. Turn it off and on again; if it keeps stopping, set battery to Unrestricted"
+        }
+        val streak = Distraction.streakLabel
+        if (alive && streak != null && Distraction.streakSeconds >= 60) {
+            parts += "${Distraction.minutesText(Distraction.streakSeconds)} on $streak in a row"
+        }
+        Distraction.lastNudge(context)?.let { (at, what) ->
+            val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(at))
+            parts += "last nudge $time, $what"
+        } ?: run { parts += "no nudges yet" }
+        b.tvDistractionLive.visibility = View.VISIBLE
+        b.tvDistractionLive.text = parts.joinToString(" · ")
+        b.tvDistractionLive.setTextColor(if (alive || starting) 0xFF9E9E9E.toInt() else 0xFFFF8A80.toInt())
     }
 
     private fun notificationsAllowed(): Boolean =
@@ -462,6 +517,93 @@ class FocusFragment : Fragment() {
         }
     }
 
+    private fun openOverlaySettings() {
+        val context = requireContext()
+        Toast.makeText(context, "Turn on \"Allow display over other apps\" for Forge", Toast.LENGTH_LONG).show()
+        try {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                android.net.Uri.parse("package:${context.packageName}")))
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /** Your goals, one per line. Hercules brings them up in nudges. */
+    private fun editGoals() {
+        val context = requireContext()
+        val input = android.widget.EditText(context).apply {
+            setText(Distraction.goals(context).joinToString("\n"))
+            hint = "One per line, like:\nPass my finals\nRun a 10K\nSave for my first car"
+            minLines = 3
+            maxLines = 6
+            setTextColor(0xFFF5F5F5.toInt())
+            setHintTextColor(0xFF757575.toInt())
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = android.widget.FrameLayout(context).apply {
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input)
+        }
+        AlertDialog.Builder(context, R.style.ForgeDialogTheme)
+            .setTitle("Your goals")
+            .setMessage("Up to five. Nudges ask if the scrolling is getting you closer to them.")
+            .setView(box)
+            .setPositiveButton("Save") { _, _ ->
+                Distraction.setGoals(context, input.text.toString())
+                renderDistraction()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+            .window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        input.requestFocus()
+        input.setSelection(input.text.length)
+    }
+
+    /** Shows the pill and then the stop screen over Forge, with today's real numbers where there are any. */
+    private fun previewNudge() {
+        val context = requireContext()
+        if (!NudgeOverlay.canShow(context)) {
+            openOverlaySettings()
+            return
+        }
+        val today = Distraction.today(context)
+        val top = today.secondsByApp.maxByOrNull { it.value }
+        val pkg = top?.key ?: "com.instagram.android"
+        val label = if (top != null) Distraction.label(context, pkg) else "Instagram"
+        val real = top?.value?.takeIf { it >= 60 }
+        val seconds = real ?: 30 * 60
+        // Real numbers when there are some; otherwise a believable example (30m of 2h 49m)
+        val screen = if (real != null) maxOf(Distraction.screenTimeSeconds(context), seconds) else (2 * 60 + 49) * 60
+        // Two nudges' worth of words, so the preview shows how they change
+        fun sample() = NudgeOverlay.Info(
+            pkg = pkg,
+            label = label,
+            headline = com.forge.app.focus.NudgeWords.headline(context, label),
+            appSeconds = seconds,
+            screenSeconds = screen,
+            line = com.forge.app.focus.NudgeWords.line(context, label, seconds, 1),
+            nextUp = nextOpenLabor(context),
+            nudgeNumber = today.nudges + 1
+        )
+        NudgeOverlay.preview(context, sample(), sample())
+    }
+
+    private fun nextOpenLabor(context: android.content.Context): String? = try {
+        val prefs = context.getSharedPreferences("forge_widget_prefs", android.content.Context.MODE_PRIVATE)
+        val arr = org.json.JSONArray(prefs.getString("labors_json", "[]"))
+        (0 until arr.length()).map { arr.getJSONObject(it) }
+            .firstOrNull { !it.optBoolean("done", false) }
+            ?.optString("name")?.takeIf { it.isNotBlank() }
+    } catch (_: Exception) {
+        null
+    }
+
     private fun showAppPicker() {
         val context = requireContext()
         val apps = Distraction.launcherApps(context)
@@ -495,20 +637,35 @@ class FocusFragment : Fragment() {
         b.rowSetupUsage.visibility = if (enabled && !usage) View.VISIBLE else View.GONE
         b.rowSetupNotifications.visibility = if (enabled && !notify) View.VISIBLE else View.GONE
         b.rowSetupBattery.visibility = if (enabled && !battery) View.VISIBLE else View.GONE
+        val stopAfter = Distraction.stopAfterMinutes(context)
+        val overlay = NudgeOverlay.canShow(context)
+        b.rowSetupOverlay.visibility = if (enabled && !overlay) View.VISIBLE else View.GONE
+        listOf(
+            b.chipStopOff to 0, b.chipStop20 to 20,
+            b.chipStop30 to 30, b.chipStopTest to 2
+        ).forEach { (chip, minutes) ->
+            chip.setBackgroundResource(if (minutes == stopAfter) R.drawable.bg_chip_on else R.drawable.bg_chip_neutral)
+        }
+        b.tvStopHint.text = when {
+            !overlay -> "Needs display over other apps. Until then, nudges are notifications."
+            stopAfter == 0 -> "Just the pill, every ${Distraction.PILL_EVERY_MIN} min. No stop screen."
+            else -> "The pill every ${Distraction.PILL_EVERY_MIN} min until then. After $stopAfter min in one app today, the stop screen each time you open it, and every ${Distraction.STOP_EVERY_MIN} min you stay."
+        }
+        val goals = Distraction.goals(context).size
+        b.btnGoals.text = if (goals == 0) "Add your goals" else "Your goals · $goals"
+        renderLive()
 
-        val threshold = Distraction.thresholdMinutes(context)
         b.tvDistractionStatus.text = when {
             !enabled -> "Nudges you when you stay in apps like Instagram or YouTube"
             !usage -> "Needs usage access to see which app is open"
-            else -> "Tracking all day · nudges after $threshold min in one app"
-        }
-        listOf(b.chipNudge1 to 1, b.chipNudge3 to 3, b.chipNudge5 to 5, b.chipNudge10 to 10).forEach { (chip, m) ->
-            chip.setBackgroundResource(if (m == threshold) R.drawable.bg_chip_on else R.drawable.bg_chip_neutral)
+            stopAfter == 0 -> "Tracking all day · a pill every ${Distraction.PILL_EVERY_MIN} min in an app"
+            else -> "Tracking all day · a pill every ${Distraction.PILL_EVERY_MIN} min, the stop screen at $stopAfter min"
         }
 
         val today = Distraction.today(context)
         b.tvDistractedTotal.text = Distraction.minutesText(today.totalSeconds)
         b.tvDistractionNudges.text = today.nudges.toString()
+        b.tvDistractionLeft.text = today.walkedAway.toString()
         val top = today.secondsByApp.entries.sortedByDescending { it.value }.take(4)
         val signature = top.joinToString("|") { "${it.key}:${it.value / 60}" }
         if (b.llDistractionApps.tag != signature) {

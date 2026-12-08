@@ -41,6 +41,8 @@ class ProgressFragment : Fragment() {
         viewModel = ViewModelProvider(this, factory)[ProgressViewModel::class.java]
         applyPanes()
         observeViewModel()
+        com.forge.app.sync.AccountUi.bind(this, binding.tvAccountLabel, binding.cardAccount)
+        com.forge.app.update.AppCard.bind(this, binding.tvAppLabel, binding.cardApp)
     }
 
     /** Side by side in landscape and on tablets, stacked on a phone in portrait. */
