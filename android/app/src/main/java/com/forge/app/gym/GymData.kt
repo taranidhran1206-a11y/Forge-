@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 /*
  * The gym log lives in its own small database, so it never touches labors, XP or reflections.
  * Version 2 adds routines, body weight, planned sets (done = 0) and set types.
+ * Version 3 adds supersets, RPE, top and back-off sets, and notes on exercises.
  */
 
 @Entity(tableName = "workouts")
@@ -39,13 +40,17 @@ data class GymSet(
     val weightKg: Double,
     val reps: Int,
     val timestamp: Long = System.currentTimeMillis(),
-    /** normal, warmup, drop or failure */
+    /** normal, warmup, top, backoff, drop or failure (see [SetTypes]) */
     @ColumnInfo(defaultValue = "normal") val setType: String = "normal",
     @ColumnInfo(defaultValue = "0") val durationSec: Int = 0,
     /** 0 while it's only planned in a running workout; 1 once you've done it */
     @ColumnInfo(defaultValue = "1") val done: Int = 1,
     /** keeps exercises in the order you added them */
-    @ColumnInfo(defaultValue = "0") val position: Int = 0
+    @ColumnInfo(defaultValue = "0") val position: Int = 0,
+    /** How hard it felt, 6–10 (RPE); 0 when not given */
+    @ColumnInfo(defaultValue = "0") val rpe: Double = 0.0,
+    /** Exercises sharing a number above 0 are a superset in this workout */
+    @ColumnInfo(defaultValue = "0") val superset: Int = 0
 )
 
 @Entity(tableName = "routines")
@@ -67,7 +72,22 @@ data class RoutineItem(
     @ColumnInfo(defaultValue = "8") val repsLow: Int = 8,
     @ColumnInfo(defaultValue = "12") val repsHigh: Int = 12,
     @ColumnInfo(defaultValue = "90") val restSec: Int = 90,
-    @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0
+    @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
+    @ColumnInfo(defaultValue = "0") val superset: Int = 0,
+    @ColumnInfo(defaultValue = "") val notes: String = ""
+)
+
+/**
+ * A note on an exercise. With a workout it belongs to that session ("left shoulder felt tight");
+ * without one it's pinned and shows every time you do the exercise ("seat on 4").
+ */
+@Entity(tableName = "exercise_notes")
+data class ExerciseNote(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val exercise: String,
+    val workoutId: Long? = null,
+    val text: String,
+    val updatedAt: Long = System.currentTimeMillis()
 )
 
 @Entity(tableName = "body_weights")
@@ -95,6 +115,15 @@ data class ExerciseBest(
     val timestamp: Long
 )
 
+/** One exercise in a finished workout, for the history cards. */
+data class WorkoutExercise(
+    val workoutId: Long,
+    val exercise: String,
+    val sets: Int,
+    val best: Double,
+    val superset: Int
+)
+
 /** One done set with when its workout happened, for history and recovery. */
 data class SetWithDate(
     val exercise: String,
@@ -103,7 +132,8 @@ data class SetWithDate(
     val reps: Int,
     val setType: String,
     val workoutId: Long,
-    val startedAt: Long
+    val startedAt: Long,
+    val rpe: Double = 0.0
 )
 
 @Dao
@@ -144,6 +174,18 @@ interface GymDao {
     @Query("UPDATE gym_sets SET setType = :setType WHERE id = :id")
     suspend fun setType(id: Long, setType: String)
 
+    @Query("UPDATE gym_sets SET rpe = :rpe WHERE id = :id")
+    suspend fun setRpe(id: Long, rpe: Double)
+
+    @Query("UPDATE gym_sets SET superset = :group WHERE workoutId = :workoutId AND exercise = :exercise")
+    suspend fun setSuperset(workoutId: Long, exercise: String, group: Int)
+
+    @Query("UPDATE gym_sets SET position = :position WHERE workoutId = :workoutId AND exercise = :exercise")
+    suspend fun setPosition(workoutId: Long, exercise: String, position: Int)
+
+    @Query("SELECT COALESCE(MAX(superset), 0) FROM gym_sets WHERE workoutId = :workoutId")
+    suspend fun maxSuperset(workoutId: Long): Int
+
     @Query("DELETE FROM gym_sets WHERE id = :id")
     suspend fun deleteSet(id: Long)
 
@@ -177,6 +219,14 @@ interface GymDao {
     )
     fun recentWorkouts(limit: Int): Flow<List<WorkoutSummary>>
 
+    @Query(
+        """SELECT s.workoutId AS workoutId, s.exercise AS exercise, COUNT(*) AS sets, MAX(s.weightKg) AS best, MAX(s.superset) AS superset
+           FROM gym_sets s
+           WHERE s.done = 1 AND s.workoutId IN (SELECT id FROM workouts WHERE endedAt IS NOT NULL ORDER BY startedAt DESC LIMIT :limit)
+           GROUP BY s.workoutId, s.exercise ORDER BY s.workoutId DESC, MIN(s.position) ASC"""
+    )
+    fun recentExercises(limit: Int): Flow<List<WorkoutExercise>>
+
     @Query("SELECT COALESCE(MAX(weightKg), 0) FROM gym_sets WHERE exercise = :exercise AND workoutId != :excludeWorkout AND done = 1")
     suspend fun bestWeightBefore(exercise: String, excludeWorkout: Long): Double
 
@@ -203,7 +253,7 @@ interface GymDao {
     fun bests(limit: Int): Flow<List<ExerciseBest>>
 
     @Query(
-        """SELECT s.exercise, s.bodyPart, s.weightKg, s.reps, s.setType, s.workoutId, w.startedAt
+        """SELECT s.exercise, s.bodyPart, s.weightKg, s.reps, s.setType, s.workoutId, w.startedAt, s.rpe
            FROM gym_sets s JOIN workouts w ON w.id = s.workoutId
            WHERE s.done = 1 AND w.endedAt IS NOT NULL AND w.startedAt >= :since
            ORDER BY w.startedAt DESC"""
@@ -211,7 +261,7 @@ interface GymDao {
     fun setsSince(since: Long): Flow<List<SetWithDate>>
 
     @Query(
-        """SELECT s.exercise, s.bodyPart, s.weightKg, s.reps, s.setType, s.workoutId, w.startedAt
+        """SELECT s.exercise, s.bodyPart, s.weightKg, s.reps, s.setType, s.workoutId, w.startedAt, s.rpe
            FROM gym_sets s JOIN workouts w ON w.id = s.workoutId
            WHERE s.done = 1 AND w.endedAt IS NOT NULL AND s.exercise = :exercise
            ORDER BY w.startedAt DESC, s.position ASC, s.id ASC LIMIT 300"""
@@ -219,7 +269,7 @@ interface GymDao {
     suspend fun historyOf(exercise: String): List<SetWithDate>
 
     @Query(
-        """SELECT s.exercise, s.bodyPart, s.weightKg, s.reps, s.setType, s.workoutId, w.startedAt
+        """SELECT s.exercise, s.bodyPart, s.weightKg, s.reps, s.setType, s.workoutId, w.startedAt, s.rpe
            FROM gym_sets s JOIN workouts w ON w.id = s.workoutId
            WHERE s.done = 1 AND w.endedAt IS NOT NULL AND w.startedAt >= :since
            ORDER BY w.startedAt DESC"""
@@ -260,6 +310,37 @@ interface GymDao {
     @Query("SELECT MAX(w.startedAt) FROM workouts w WHERE w.routineId = :routineId AND w.endedAt IS NOT NULL")
     suspend fun lastUsed(routineId: Long): Long?
 
+    // ── notes ──
+    @Query("SELECT * FROM exercise_notes WHERE workoutId = :workoutId OR workoutId IS NULL")
+    fun notesFor(workoutId: Long): Flow<List<ExerciseNote>>
+
+    @Query("SELECT * FROM exercise_notes WHERE workoutId = :workoutId OR workoutId IS NULL")
+    suspend fun notesForNow(workoutId: Long): List<ExerciseNote>
+
+    @Query("SELECT * FROM exercise_notes WHERE exercise = :exercise ORDER BY updatedAt DESC LIMIT 30")
+    suspend fun notesOn(exercise: String): List<ExerciseNote>
+
+    @Query("SELECT * FROM exercise_notes WHERE exercise = :exercise AND workoutId IS NULL LIMIT 1")
+    suspend fun pinnedNote(exercise: String): ExerciseNote?
+
+    @Query("SELECT * FROM exercise_notes WHERE exercise = :exercise AND workoutId = :workoutId LIMIT 1")
+    suspend fun sessionNote(exercise: String, workoutId: Long): ExerciseNote?
+
+    @Insert
+    suspend fun insertNote(note: ExerciseNote): Long
+
+    @Update
+    suspend fun updateNote(note: ExerciseNote)
+
+    @Query("DELETE FROM exercise_notes WHERE id = :id")
+    suspend fun deleteNote(id: Long)
+
+    @Query("DELETE FROM exercise_notes WHERE workoutId = :workoutId")
+    suspend fun deleteNotesFor(workoutId: Long)
+
+    @Query("UPDATE exercise_notes SET exercise = :to WHERE workoutId = :workoutId AND exercise = :from")
+    suspend fun renameNotes(workoutId: Long, from: String, to: String)
+
     // ── body weight ──
     @Insert
     suspend fun insertWeight(w: BodyWeight): Long
@@ -278,8 +359,8 @@ interface GymDao {
 }
 
 @Database(
-    entities = [Workout::class, GymSet::class, Routine::class, RoutineItem::class, BodyWeight::class],
-    version = 2,
+    entities = [Workout::class, GymSet::class, Routine::class, RoutineItem::class, BodyWeight::class, ExerciseNote::class],
+    version = 3,
     exportSchema = false
 )
 abstract class GymDatabase : RoomDatabase() {
@@ -316,9 +397,23 @@ abstract class GymDatabase : RoomDatabase() {
             }
         }
 
+        /** v2 → v3: supersets, RPE and exercise notes. Old sets are plain, un-rated, not in a superset. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE gym_sets ADD COLUMN rpe REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE gym_sets ADD COLUMN superset INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE routine_items ADD COLUMN superset INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE routine_items ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `exercise_notes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`exercise` TEXT NOT NULL, `workoutId` INTEGER, `text` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL)"
+                )
+            }
+        }
+
         fun get(context: Context): GymDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(context.applicationContext, GymDatabase::class.java, "forge_gym")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build().also { INSTANCE = it }
         }
     }

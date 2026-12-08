@@ -219,26 +219,69 @@ adb shell input swipe 500 1800 500 400 300; sleep 1
 before_gym=$(text_of tv_labor_count)
 tap id card_gym_link && {
   sleep 3; shot 20_gym_idle; alive "open Gym" gymopen
+  # Exercises: browse on Forge's own muscle map, by muscle and by equipment
+  tap id tab_gym_explore; sleep 2; shot 20a_gym_explore
+  if has id tile_muscle_chest; then note "PASS     Exercises tab shows the muscle tiles"; else note "FAIL     no muscle tiles on the Exercises tab"; fi
+  adb shell input swipe 500 1800 500 500 300; sleep 1
+  adb shell input swipe 500 1800 500 500 300; sleep 1; shot 20b_gym_equipment
+  if has desc "Barbell" || has text "Barbell"; then note "PASS     equipment tiles are there"; else note "FAIL     no equipment tiles"; fi
+  adb shell input swipe 500 500 500 1800 300; sleep 1; adb shell input swipe 500 500 500 1800 300; sleep 1
+  tap id tile_muscle_chest; sleep 3; shot 20c_gym_chest_list; alive "chest list" gymchest
+  tap id et_exercise_search; adb shell input text "barbell%sbench"; sleep 3
+  tap text "Barbell Bench Press - Medium Grip"; sleep 3; shot 20d_exercise_page
+  if has id mm_exercise; then note "PASS     the exercise page shows the muscles it works"; else note "FAIL     no muscle map on the exercise page"; fi
+  tap id tab_ex_history; sleep 2; shot 20f_exercise_history
+  tap id tab_ex_howto; sleep 3; shot 20e_exercise_howto; alive "exercise how-to" gymhowto
+  # The how-to photos flip non-stop, which keeps uiautomator from reading the screen: leave with Back,
+  # then close the exercise list (Back there would only hide its keyboard)
+  adb shell input keyevent KEYCODE_BACK; sleep 2
+  has text "Close" && { tap text "Close"; sleep 2; }
+  # Back to the top of the Gym page, where the tabs are
+  adb shell input swipe 500 600 500 1800 300; sleep 1; adb shell input swipe 500 600 500 1800 300; sleep 1
+  # Train: a top set with RPE, then a superset
+  tap id tab_gym_train; sleep 2
   tap id btn_start_workout; sleep 2
   tap id btn_add_exercise; sleep 2
   tap id et_exercise_search; adb shell input text "barbell%sbench"; sleep 3
   shot 21_gym_picker
   tap text "Barbell Bench Press"; sleep 3
   tap id et_set_kg; adb shell input text "60"
-  tap id et_set_reps; adb shell input text "8"
+  tap id et_set_reps; adb shell input text "8"; sleep 1
+  tap id btn_set_type; sleep 1; shot 21b_set_types
+  tap desc "Top set"; sleep 2
+  dump; if grep -q 'text="T"' "$OUT/ui.xml"; then note "PASS     the set is a top set (T)"; else note "FAIL     set type didn't change to top set"; fi
+  if [ "$(text_of et_set_kg)" = "60" ]; then note "PASS     typed weight survives the redraw"; else note "FAIL     weight lost after changing type: '$(text_of et_set_kg)'"; fi
+  tap id btn_set_rpe; sleep 1; tap text "8   ·   Two more left"; sleep 2
+  if [ "$(text_of btn_set_rpe)" = "8" ]; then note "PASS     RPE 8 saved on the set"; else note "FAIL     RPE: '$(text_of btn_set_rpe)'"; fi
+  # Rest off for this one, so the ticking rest timer doesn't keep the screen too busy to read
+  tap id chip_rest; sleep 1; tap text "Off"; sleep 2
+  if [ "$(text_of chip_rest)" = "Rest off" ]; then note "PASS     rest timer can be set per exercise"; else note "FAIL     rest chip: '$(text_of chip_rest)'"; fi
   tap id btn_set_done; sleep 2
+  dump; grep -q 'content-desc="Set done"' "$OUT/ui.xml" && note "PASS     the set stays ticked" || note "FAIL     the set didn't stay ticked"
+  tap id chip_plates; sleep 2; shot 21c_plates
+  if has text "Each side: 20" ; then note "PASS     plate calculator: 60 kg is 20 a side"; else note "FAIL     plate calculator"; fi
+  tap text "Close" || tap text "CLOSE"; sleep 1
+  reveal id btn_add_exercise; tap id btn_add_exercise; sleep 2
+  tap id et_exercise_search; adb shell input text "dumbbell%sflyes"; sleep 3
+  tap text "Dumbbell Flyes"; sleep 3
+  reveal desc "More for Dumbbell Flyes"; tap desc "More for Dumbbell Flyes"; sleep 1
+  tap text "Superset with…"; sleep 1; tap text "Barbell Bench Press"; sleep 3
+  adb shell input swipe 500 600 500 1800 300; sleep 1; adb shell input swipe 500 600 500 1800 300; sleep 1
   shot 22_gym_active; alive "log a set" gymset
-  dump; grep -q 'content-desc="Done"' "$OUT/ui.xml" && note "PASS     the set stays ticked" || note "FAIL     the set didn't stay ticked"
-  tap id btn_finish_workout || tap text "Finish workout"; sleep 3
-  has text "Finish" && { tap text "Finish"; sleep 3; }
+  dump; if grep -qi "Superset A" "$OUT/ui.xml"; then note "PASS     two exercises linked as a superset"; else note "FAIL     no superset after linking"; fi
+  reveal id btn_finish_workout; tap id btn_finish_workout || tap text "Finish workout"; sleep 3
+  { tap text "Finish" || tap text "FINISH"; } && sleep 3
   shot 23_gym_finished; alive "finish workout" gymfinish
-  dump; grep -q "Workout saved" "$OUT/ui.xml" && note "PASS     the workout is saved" || note "FAIL     no saved-workout summary"
-  tap text "Nice" || tap text "NICE"; sleep 2
+  dump; grep -qi "Workout saved" "$OUT/ui.xml" && note "PASS     the workout is saved" || note "FAIL     no saved-workout summary"
+  if has id mm_workout; then note "PASS     the summary shows the muscles worked"; else note "FAIL     no heat map on the summary"; fi
+  adb shell input swipe 500 1800 500 500 300; sleep 1; shot 23b_gym_summary_lower
+  reveal id btn_summary_done; tap id btn_summary_done; sleep 2
   dump; grep -q "Barbell Bench Press" "$OUT/ui.xml" && note "PASS     the workout shows on the Gym page" || note "FAIL     finished workout not shown"
   shot 24_gym_after
-  adb shell input swipe 500 1800 500 500 300; sleep 1; shot 25_gym_lower
-  adb shell input swipe 500 1800 500 500 300; sleep 1
-  { tap text "Exercise library" || tap text "EXERCISE LIBRARY"; } && { sleep 3; shot 26_gym_library; alive "exercise library" gymlib; adb shell input keyevent KEYCODE_BACK; sleep 1; }
+  adb shell input swipe 500 600 500 1800 300; sleep 1; adb shell input swipe 500 600 500 1800 300; sleep 1
+  tap id tab_gym_progress; sleep 2; shot 25_gym_progress
+  if has id mm_recovery; then note "PASS     Progress shows the recovery map"; else note "FAIL     no recovery map"; fi
+  alive "gym progress" gymprogress
   adb shell input keyevent KEYCODE_BACK; sleep 2
 }
 # Leave any sheet still open so the rest of the run isn't stuck behind it
@@ -284,14 +327,44 @@ tap id card_verdict_link && {
 # --- Wake-up challenge
 tap id card_alarm_link && {
   sleep 2; shot 40_alarms_empty; alive "open alarms" alarms
-  tap text "New alarm"; sleep 2; shot 41_alarm_editor
-  for i in 1 2 3; do has text "Save alarm" && break; adb shell input swipe 500 1700 500 600 300; sleep 1; done
-  tap text "Save alarm"; sleep 2
+  tap id btn_new_alarm || tap text "New alarm"; sleep 2; shot 41_alarm_editor
+  adb shell input swipe 500 1700 500 600 300; sleep 1; shot 41b_alarm_editor_sound
+  adb shell input swipe 500 1700 500 600 300; sleep 1; shot 41c_alarm_editor_snooze
+  if has id sb_alarm_volume || has id btn_alarm_sound; then note "PASS     the editor has sound and volume"; else note "FAIL     no sound settings in the editor"; fi
+  for i in 1 2 3 4 5 6; do has id btn_save_alarm && break; adb shell input swipe 500 1700 500 600 300; sleep 1; done
+  tap id btn_save_alarm || tap text "Save alarm"; sleep 2
   # Camera permission prompt for counting reps
   tap text "While using the app" || tap text "WHILE USING THE APP" || tap text "Allow" || true
   sleep 2; shot 42_alarm_list
   dump; grep -q "push-ups" "$OUT/ui.xml" && note "PASS     the alarm is saved" || note "FAIL     alarm not in the list"
-  adb shell dumpsys alarm | grep -c "com.forge.app" | xargs -I{} echo "ALARM    scheduled entries for Forge: {}" | tee -a "$REPORT"
+  if [ -n "$(text_of tv_alarm_next)" ]; then note "PASS     next alarm shows: $(text_of tv_alarm_next)"; else note "FAIL     no next-alarm card"; fi
+  reveal id chip_bedtime; tap id chip_bedtime; sleep 2
+  tap text "Allow" || true; sleep 1
+  reveal id chip_bedtime; shot 42b_bedtime
+  if has text "Remind me before"; then note "PASS     bedtime reminder turns on"; else note "FAIL     bedtime settings didn't show"; fi
+  # Practice the typing mission: read the line off the screen and type it
+  for i in 1 2 3; do has text "Type it" && break; adb shell input swipe 500 1700 500 900 300; sleep 1; done
+  tap text "Type it"; sleep 3; shot 42c_type_mission
+  line=$(dump; python3 - "$OUT/ui.xml" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+try:
+    for n in ET.parse(sys.argv[1]).getroot().iter("node"):
+        t = n.get("text", "")
+        if t.endswith(".") and len(t) > 18 and n.get("class", "").endswith("TextView"):
+            print(re.sub(r"\s+", "%s", re.sub(r"[^a-z0-9 ]", "", t.lower()).strip())); break
+except Exception:
+    pass
+PY
+)
+  if [ -n "$line" ]; then
+    tap id et_alarm_type; adb shell input text "$line"; sleep 1; shot 42d_type_done
+    # The practice closes itself 1.8 s after "Typed it", so either is a pass
+    dump; if grep -q "Typed it" "$OUT/ui.xml" || ! grep -q "et_alarm_type" "$OUT/ui.xml"; then note "PASS     typing the line ends the mission"; else note "FAIL     typed '$line' but the mission didn't end"; fi
+  else note "FAIL     couldn't read the line to type"; fi
+  sleep 3
+  for i in 1 2 3; do has text "Memory" && break; adb shell input swipe 500 1700 500 900 300; sleep 1; done
+  tap text "Memory"; sleep 2; shot 42e_memory_mission; alive "memory mission" memory
+  tap text "Close practice"; sleep 2
   adb shell input keyevent KEYCODE_BACK; sleep 2
 }
 note "TODAY    alarm card='$(text_of tv_alarm_link)'"
@@ -308,7 +381,7 @@ h, m = (h + m // 60) % 24, m % 60
 def fix(match):
     alarms = json.loads(html.unescape(match.group(1)))
     for a in alarms:
-        a.update(hour=h, minute=m, days=[], enabled=True)
+        a.update(hour=h, minute=m, days=[], enabled=True, snoozeMin=5, snoozeMax=2)
     return '<string name="alarms">' + html.escape(json.dumps(alarms), quote=True) + '</string>'
 print(re.sub(r'<string name="alarms">(.*?)</string>', fix, xml, flags=re.S))
 PY
@@ -327,6 +400,7 @@ if grep -q '"hour' "$OUT/alarms_soon.xml" || grep -q 'hour&quot;' "$OUT/alarms_s
   alive "alarm rings" alarmring
   adb shell dumpsys activity services $PKG/.alarm.AlarmService | grep -q "ServiceRecord" && note "PASS     the alarm rang on time" || note "FAIL     the alarm didn't ring"
   dump; grep -qi "Wake-up challenge" "$OUT/ui.xml" && note "PASS     the challenge opened over the lock screen" || note "FAIL     the challenge screen didn't open"
+  if has id btn_alarm_snooze; then note "PASS     snooze is offered: $(text_of btn_alarm_snooze)"; else note "FAIL     no snooze button"; fi
   tap text "Camera not working? Do 5 sums instead"; sleep 2
   for i in 1 2 3 4 5 6; do
     q=$(dump; python3 - "$OUT/ui.xml" <<'PY'
@@ -384,6 +458,42 @@ for i in 1 2 3 4; do has text "Sign in with Google" && break; adb shell input sw
 shot 12_rank_sync
 has text "Sign in with Google" && note "PASS     the sync card offers Google sign-in" || note "FAIL     no sync card on Rank"
 tap text "Sign in with Google" && { sleep 6; shot 12b_sign_in; alive "tap Google sign-in" signin; adb shell input keyevent KEYCODE_BACK; sleep 2; }
+# --- Updates and the Now Bar card on Rank
+tap id nav_progress; sleep 2
+for i in 1 2 3 4 5 6; do has id btn_check_update && break; adb shell input swipe 500 1800 500 500 300; sleep 1; done
+shot 12c_rank_app
+if has text "Lock screen Now Bar"; then note "PASS     Rank explains how to get Forge into the Now Bar"; else note "FAIL     no Now Bar card"; fi
+tap id btn_check_update; sleep 6; shot 12d_update_checked; alive "check for updates" updatecheck
+st=$(text_of tv_update_status); if [ -n "$st" ]; then note "PASS     update check: $st"; else note "FAIL     no update status"; fi
+# A pretend newer Forge (the real release APK, numbered 99) taken up to Android's install prompt.
+# The debug build has a different key, so Android refuses the last step here; that part is expected.
+latest=$(curl -sL --max-time 30 https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/latest.json || true)
+if echo "$latest" | grep -q versionCode; then
+  python3 - "$OUT/update_prefs.xml" "$latest" <<'PY'
+import html, json, sys, time
+d = json.loads(sys.argv[2]); d["versionCode"] = 99; d["versionName"] = "9.9-test"
+open(sys.argv[1], "w").write('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n'
+    '<string name="latest">%s</string>\n<long name="checked_at" value="%d" />\n</map>\n' % (html.escape(json.dumps(d)), int(time.time() * 1000)))
+PY
+  adb shell am force-stop $PKG
+  adb shell "run-as $PKG sh -c 'cat > shared_prefs/forge_update.xml'" < "$OUT/update_prefs.xml"
+  adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow
+  adb shell am start -n $PKG/.SplashActivity >/dev/null; sleep 9
+  shot 12e_update_prompt
+  if has text "Forge 9.9-test is ready"; then note "PASS     a newer release is offered on launch"; else note "FAIL     no update prompt for a newer release"; fi
+  tap text "Update now" || tap text "UPDATE NOW"; sleep 40
+  shot 12f_update_installer
+  dump; note "UPDATE   installer screen: $(python3 -c 'import sys,re; t=open(sys.argv[1]).read(); print(" | ".join(re.findall(r"text=\"([^\"]{3,60})\"", t)[:6]))' "$OUT/ui.xml" 2>/dev/null)"
+  if grep -qiE "update this app|want to update|want to install|Install|Update" "$OUT/ui.xml"; then note "PASS     the download reached Android's installer"; else note "FAIL     Android's installer didn't open"; fi
+  { tap text "Update" || tap text "UPDATE" || tap text "Install" || tap text "INSTALL"; } && sleep 8
+  shot 12g_update_result; alive "update handoff" updatehandoff
+  adb shell input keyevent KEYCODE_BACK; sleep 1
+  adb shell am force-stop $PKG
+  adb shell "run-as $PKG rm -f shared_prefs/forge_update.xml"
+  adb shell am start -n $PKG/.SplashActivity >/dev/null; sleep 8
+else
+  note "INFO     no published release with latest.json yet; skipped the install hand-off"
+fi
 tap id nav_today; sleep 1
 adb shell input swipe 500 1800 500 500 300; sleep 1; shot 12_today_lower
 tap id card_plan_link && { shot 13_plan; alive "open Plan" plan; adb shell input keyevent KEYCODE_BACK; sleep 1; }
