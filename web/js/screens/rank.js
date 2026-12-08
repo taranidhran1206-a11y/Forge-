@@ -118,6 +118,7 @@ function drawAccount(box) {
     }, { disabled: s.busy }));
     box.append(quiet("Sign out", () => Sync.signOut()));
   } else {
+    if (!s.ready) Sync.preload();
     box.append(h("div.row-text", "Sign in with Google"));
     box.append(h("div.sub", { style: { margin: "4px 0 12px" } }, "Use the same Google account as Forge on your phone. Labors, XP, reflections, coach chat, the gym log, Fuel and verdicts stay in step both ways."));
     if (s.error) box.append(h("div.sub", { style: { color: "#FFB300", marginBottom: "10px" } }, s.error));

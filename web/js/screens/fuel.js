@@ -130,8 +130,10 @@ async function lookup(barcode) {
 // ── the page ──
 
 let day = L.today();
+let askedGoal = false;
 
-export function render(main, { go }) {
+export function render(main, { go, fresh }) {
+  if (fresh) askedGoal = false;
   const page = h("div.page");
   main.append(page);
   if (day > L.today()) day = L.today();
@@ -189,7 +191,8 @@ export function render(main, { go }) {
       twoColumn("Days protein hit", `${days.filter((d) => d.protein >= g.protein * 0.9).length} of ${days.length}`)));
   }
   page.append(sub("Estimates from Gemini and Open Food Facts. Check portions with Fix if something looks off.", C.FG3));
-  if (!hasProfile()) setTimeout(() => goalSheet(true), 50);
+  // Asks for a goal once per visit, like the phone does when Fuel first opens.
+  if (!hasProfile() && !askedGoal) { askedGoal = true; setTimeout(() => goalSheet(true), 50); }
 }
 
 function rerender(main, go) { main.replaceChildren(); render(main, { go }); }

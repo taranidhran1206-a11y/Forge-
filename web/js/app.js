@@ -62,7 +62,7 @@ async function show() {
   clear(main);
   main.scrollTop = 0;
   current = { name, mod, cleanup: null };
-  current.cleanup = mod.render(main, { go }) || null;
+  current.cleanup = mod.render(main, { go, fresh: true }) || null;
   document.title = name === "today" ? "Forge" : `${name[0].toUpperCase() + name.slice(1)} · Forge`;
 }
 

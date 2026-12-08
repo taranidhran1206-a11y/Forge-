@@ -176,8 +176,12 @@ function config() {
   return custom && custom.apiKey ? { ...FIREBASE, ...custom } : FIREBASE;
 }
 
-async function load() {
-  if (auth) return;
+let loading = null;
+function load() {
+  loading ||= loadOnce().catch((e) => { loading = null; throw e; });
+  return loading;
+}
+async function loadOnce() {
   fb = await import("./vendor/firebase.js");
   app = fb.initializeApp(config());
   auth = fb.getAuth(app);
@@ -269,6 +273,9 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") { clearTimeout(changeTimer); syncNow(); }
   else syncNow();
 });
+
+/** Loads Firebase ahead of a tap on Sign in, so the sign-in window opens straight from the tap. */
+export function preload() { load().then(tell).catch(() => {}); }
 
 export async function signIn() {
   try {
