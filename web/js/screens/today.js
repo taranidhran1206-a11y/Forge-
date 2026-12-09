@@ -2,9 +2,9 @@
 import * as S from "../store.js";
 import * as L from "../logic.js";
 import * as F from "../focus-state.js";
-import { h, icon, label, linkCard, secondary, card, bar, dialog, confirm, toast, input } from "../ui.js";
-import { openVerdict, verdictLine } from "./verdict.js";
-import { fuelLine } from "./fuel.js";
+import { h, icon, label, secondary, card, bar, dialog, confirm, toast, input } from "../ui.js";
+import { openVerdict, saved as savedVerdict } from "./verdict.js";
+import { fuelLine, fuelToday } from "./fuel.js";
 
 export const tables = ["labors", "xp_events", "daily_stats", "meals", "workouts", "kv"];
 
@@ -57,26 +57,93 @@ export function render(main, { go }) {
   section("ANYTIME", other);
   left.append(secondary("Add labor", () => laborDialog(null)));
 
-  // Focus mini card
-  const fs = F.get();
-  const mini = h("button.card.link-card.mini-focus", { type: "button", onclick: () => go("focus") },
-    h("div.grow", label("Focus"), h("div.row-text", fs.active ? (fs.running ? fs.label || "Session running" : "Paused") : "Ready when you are")),
-    h("span.time", F.mmss(fs.remaining)), icon("chevron", "chev"));
-  right.append(mini);
-  const tick = F.onChange((s) => {
-    mini.querySelector(".time").textContent = F.mmss(s.remaining);
-    mini.querySelector(".row-text").textContent = s.active ? (s.running ? s.label || "Session running" : "Paused") : "Ready when you are";
-  });
+  // Shortcuts: two columns of tiles that fill with their colour when something is live (TodayTiles.kt)
+  const grid = h("div.shortcuts");
+  right.append(grid);
+  const T = {
+    focus: tile("Focus", icon("focus"), TILE.focus, () => go("focus")),
+    gym: tile("Gym log", icon("tile_gym"), TILE.gym, () => go("gym")),
+    fuel: tile("Fuel", icon("tile_fuel"), TILE.fuel, () => go("fuel")),
+    verdict: tile("Hercules' verdict", icon("tile_verdict"), TILE.verdict, () => openVerdict()),
+    plan: tile("Plan", icon("plan"), TILE.plan, () => go("plan")),
+    physique: tile("Physique", cameraIcon(), TILE.physique, async () => (await import("./physique.js")).openPhysique()),
+  };
+  Object.values(T).forEach((t) => grid.append(t.el));
 
-  const activeWorkout = S.first("workouts", (w) => w.endedAt == null);
-  right.append(linkCard("Gym log", activeWorkout ? "Workout in progress" : "Log today's workout", () => go("gym")));
-  right.append(linkCard("Fuel", fuelLine(), () => go("fuel")));
-  right.append(linkCard("Hercules' verdict", verdictLine(), () => openVerdict()));
-  right.append(linkCard("Plan", "Battle plan and weekly rules", () => go("plan")));
+  const drawFocus = (st) => T.focus.show(st.active ? (st.running ? st.label || "Session running" : "Paused") : "Ready when you are", F.mmss(st.remaining), st.active);
+  drawFocus(F.get());
+  const tick = F.onChange(drawFocus);
+
+  const drawGym = () => {
+    const w = S.first("workouts", (x) => x.endedAt == null);
+    if (w) {
+      const sets = S.where("gym_sets", (x) => x.workoutId === w.id);
+      const m = Math.floor((Date.now() - w.startedAt) / 60000);
+      T.gym.show(`Running · ${sets.filter((x) => x.done).length} of ${sets.length} sets`, m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}` : `${m}m`, true);
+    } else {
+      const last = S.where("workouts", (x) => x.endedAt != null).sort((a, b) => b.startedAt - a.startedAt)[0];
+      T.gym.show(last ? `Last: ${last.name} · ${ago(last.startedAt)}` : "Log today's workout");
+    }
+  };
+  drawGym();
+  const gymClock = setInterval(drawGym, 30_000);
+
+  const fuel = fuelToday();
+  T.fuel.show(fuelLine(), "", fuel.eaten > 0, fuel.goal ? fuel.eaten / fuel.goal : null);
+  const v = savedVerdict(L.today());
+  if (v) T.verdict.show(v.verdict, String(v.score), true);
+  else T.verdict.show("Score today and get tomorrow's fixes");
+  T.plan.show("Battle plan and weekly rules");
+  T.physique.show("Progress photos and Hercules' read");
+
   right.append(card(label("Shield wall"), h("div.shield-text", L.SHIELD_QUOTES[L.dayOfYear() % L.SHIELD_QUOTES.length])));
   right.append(h("div.sub.center.faint", { style: { padding: "4px 0 8px" } }, "Alarm, time tracker and app nudges live in the Forge app on your phone."));
 
-  return () => tick();
+  return () => { tick(); clearInterval(gymClock); };
+}
+
+/** Each tile's colour: [icon circle when idle, fill top, fill bottom] (TodayTiles.Kind). */
+const TILE = {
+  focus: ["#E53935", "#B8433F", "#8C2C29"],
+  gym: ["#3FA58F", "#5E9E90", "#457F72"],
+  fuel: ["#D9893F", "#C98B4E", "#A96D34"],
+  verdict: ["#4E95B3", "#5F98AE", "#467A90"],
+  plan: ["#7D8A99", "#6F7B89", "#56606C"],
+  physique: ["#C153D4", "#9A5BAE", "#76438A"],
+};
+
+function tile(name, ic, [accent, top, bottom], onClick) {
+  const value = h("span.value");
+  const detail = h("span.detail");
+  const fill = h("i");
+  const barEl = h("span.tbar", fill);
+  const el = h("button.shortcut", { type: "button", onclick: onClick, style: { "--accent": accent, "--top": top, "--bottom": bottom } },
+    h("span.top", h("span.circle", ic), value), h("span.name", name), detail, barEl);
+  return {
+    el,
+    show(text, val = "", live = false, fraction = null) {
+      detail.textContent = text;
+      value.textContent = val;
+      value.hidden = !val;
+      el.classList.toggle("live", live);
+      barEl.hidden = fraction == null;
+      if (fraction != null) fill.style.width = Math.max(0, Math.min(1, fraction)) * 100 + "%";
+      el.setAttribute("aria-label", [name, val, text].filter(Boolean).join(". "));
+    },
+  };
+}
+
+function cameraIcon() {
+  const span = document.createElement("span");
+  span.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5,4h-5L7,7H4a2,2 0 0,0 -2,2v9a2,2 0 0,0 2,2h16a2,2 0 0,0 2,-2V9a2,2 0 0,0 -2,-2h-3l-2.5,-3zM12,13m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return span.firstChild;
+}
+
+function ago(t) {
+  const start = L.dayStart(L.today());
+  if (t >= start) return "today";
+  const days = Math.floor((start - t) / 86400000) + 1;
+  return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
 function laborRow(l, isNext, go) {

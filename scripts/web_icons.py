@@ -12,7 +12,8 @@ A = "{http://schemas.android.com/apk/res/android}"
 NAMES = ["ic_today", "ic_focus", "ic_coach", "ic_progress", "ic_reflect", "ic_chevron", "ic_flame", "ic_play",
          "ic_pause", "ic_stop", "ic_send", "ic_shield", "ic_shield_check", "ic_rank_hex", "ic_rank_hex_fill",
          "ic_check_done", "ic_check_pending", "check_circle_done", "check_circle_empty", "ic_alarm", "ic_plan",
-         "ic_timer", "ic_clear_chat", "ic_xp_star", "ic_streak_flame"]
+         "ic_timer", "ic_clear_chat", "ic_xp_star", "ic_streak_flame", "ic_tile_gym", "ic_tile_fuel",
+         "ic_tile_verdict", "ic_tile_alarm"]
 
 
 def colour(v, alpha=None):
