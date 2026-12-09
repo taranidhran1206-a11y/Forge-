@@ -56,4 +56,18 @@
     <item name="btn_update" type="id" />
     <item name="btn_check_update" type="id" />
     <item name="chip_dev_options" type="id" />
+    <!-- Today's tiles (built in TodayTiles; the smoke test finds them by these ids) -->
+    <item name="card_focus_mini" type="id" />
+    <item name="card_gym_link" type="id" />
+    <item name="card_fuel_link" type="id" />
+    <item name="card_verdict_link" type="id" />
+    <item name="card_alarm_link" type="id" />
+    <item name="card_plan_link" type="id" />
+    <item name="tv_mini_state" type="id" />
+    <item name="tv_mini_time" type="id" />
+    <item name="tv_gym_link" type="id" />
+    <item name="tv_fuel_link" type="id" />
+    <item name="tv_verdict_link" type="id" />
+    <item name="tv_alarm_link" type="id" />
+    <item name="tv_plan_link" type="id" />
 </resources>

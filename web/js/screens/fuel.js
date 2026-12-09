@@ -62,6 +62,12 @@ const MEALS = ["breakfast", "lunch", "dinner", "snack"];
 const mealName = (m) => ({ breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" })[m] || "Snacks";
 const mealsOn = (date) => S.where("meals", (m) => m.date === date).sort((a, b) => a.time - b.time);
 
+/** Today's eaten calories against the goal, for the Today tile's bar. */
+export function fuelToday() {
+  const eaten = mealsOn(L.today()).reduce((s, m) => s + m.kcal, 0);
+  return { eaten, goal: hasProfile() ? goals().kcal : 0 };
+}
+
 /** The Today card line. */
 export function fuelLine() {
   if (!hasProfile()) return "Snap a meal to log calories";

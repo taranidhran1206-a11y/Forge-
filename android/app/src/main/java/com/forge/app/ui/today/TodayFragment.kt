@@ -13,7 +13,11 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.forge.app.R
@@ -35,6 +39,8 @@ class TodayFragment : Fragment() {
 
     private lateinit var viewModel: TodayViewModel
     private lateinit var laborAdapter: LaborAdapter
+    private var tiles: Map<TodayTiles.Kind, TodayTiles.Tile> = emptyMap()
+    private var activeWorkout: com.forge.app.gym.Workout? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -57,34 +63,32 @@ class TodayFragment : Fragment() {
         setupShieldWall()
 
         binding.btnAddLabor.setOnClickListener { showLaborDialog(null) }
-        binding.cardFocusMini.setOnClickListener { openFocusTab() }
-        binding.cardGymLink.setOnClickListener {
-            try {
-                findNavController().navigate(R.id.nav_gym)
-            } catch (_: Exception) {
+        tiles = TodayTiles.build(binding.todayTiles) { kind ->
+            when (kind) {
+                TodayTiles.Kind.FOCUS -> openFocusTab()
+                TodayTiles.Kind.GYM -> go(R.id.nav_gym)
+                TodayTiles.Kind.FUEL -> go(R.id.nav_fuel)
+                TodayTiles.Kind.PLAN -> go(R.id.nav_plan)
+                TodayTiles.Kind.VERDICT ->
+                    com.forge.app.ui.verdict.VerdictUi.open(requireContext(), viewLifecycleOwner.lifecycleScope) { refreshLinkCards() }
+                TodayTiles.Kind.ALARM ->
+                    com.forge.app.alarm.AlarmUi.open(requireContext(), viewLifecycleOwner.lifecycleScope) { refreshLinkCards() }
             }
         }
+        tiles[TodayTiles.Kind.PLAN]?.show("Battle plan and weekly rules")
         com.forge.app.gym.GymDatabase.get(requireContext()).gymDao().activeWorkout().asLiveData()
             .observe(viewLifecycleOwner) { workout ->
-                binding.tvGymLink.text = if (workout != null) "Workout in progress" else "Log today's workout"
+                activeWorkout = workout
+                refreshGymTile()
             }
-        binding.cardPlanLink.setOnClickListener {
-            try {
-                findNavController().navigate(R.id.nav_plan)
-            } catch (_: Exception) {
+        // The workout clock on the Gym tile moves while Today is open.
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                while (true) {
+                    kotlinx.coroutines.delay(30_000)
+                    if (activeWorkout != null) refreshGymTile()
+                }
             }
-        }
-        binding.cardFuelLink.setOnClickListener {
-            try {
-                findNavController().navigate(R.id.nav_fuel)
-            } catch (_: Exception) {
-            }
-        }
-        binding.cardVerdictLink.setOnClickListener {
-            com.forge.app.ui.verdict.VerdictUi.open(requireContext(), viewLifecycleOwner.lifecycleScope) { refreshLinkCards() }
-        }
-        binding.cardAlarmLink.setOnClickListener {
-            com.forge.app.alarm.AlarmUi.open(requireContext(), viewLifecycleOwner.lifecycleScope) { refreshLinkCards() }
         }
 
         observeViewModel()
@@ -95,20 +99,73 @@ class TodayFragment : Fragment() {
         refreshLinkCards()
     }
 
-    /** The one-line status on the Fuel, Verdict and Alarm cards. */
+    private fun go(destination: Int) {
+        try {
+            findNavController().navigate(destination)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** The live lines on the Fuel, Verdict, Alarm and Gym tiles. */
     private fun refreshLinkCards() {
-        val b = _binding ?: return
+        _binding ?: return
         val c = requireContext().applicationContext
-        b.tvVerdictLink.text = com.forge.app.ui.verdict.VerdictUi.cardLine(c)
-        b.tvAlarmLink.text = com.forge.app.alarm.AlarmUi.cardLine(c)
+        val verdict = com.forge.app.critique.Verdict.saved(c, com.forge.app.critique.Verdict.today())
+        tiles[TodayTiles.Kind.VERDICT]?.apply {
+            if (verdict != null) show(verdict.verdict, verdict.score.toString(), active = true)
+            else show("Score today and get tomorrow's fixes")
+        }
+        tiles[TodayTiles.Kind.ALARM]?.apply {
+            val next = com.forge.app.alarm.AlarmUi.tileLine(c)
+            if (next != null) show(next.second, next.first, active = true)
+            else show("Alarms you switch off with a mission")
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             val left = com.forge.app.ui.fuel.FuelFragment.todaySummary(c)
-            val bb = _binding ?: return@launch
-            bb.tvFuelLink.text = when {
-                left == null -> "Snap a meal to log calories"
-                left.first >= 0 -> "%,d kcal left · %dg protein to go".format(left.first, maxOf(0, left.second))
-                else -> "%,d kcal over · %dg protein to go".format(-left.first, maxOf(0, left.second))
+            _binding ?: return@launch
+            val tile = tiles[TodayTiles.Kind.FUEL] ?: return@launch
+            if (left == null) {
+                tile.show("Snap a meal to log calories")
+            } else {
+                val goal = com.forge.app.fuel.Fuel.goals(c).kcal
+                val eaten = goal - left.first
+                val line = if (left.first >= 0) "%,d kcal left · %dg protein to go".format(left.first, maxOf(0, left.second))
+                else "%,d kcal over · %dg protein to go".format(-left.first, maxOf(0, left.second))
+                tile.show(line, active = eaten > 0, fraction = if (goal > 0) eaten.toFloat() / goal else 0f)
             }
+        }
+        refreshGymTile()
+    }
+
+    /** Gym tile: the running workout's clock and sets, or the last workout. */
+    private fun refreshGymTile() {
+        val c = context?.applicationContext ?: return
+        val workout = activeWorkout
+        viewLifecycleOwner.lifecycleScope.launch {
+            val dao = com.forge.app.gym.GymDatabase.get(c).gymDao()
+            val tile = tiles[TodayTiles.Kind.GYM] ?: return@launch
+            if (workout != null) {
+                val sets = withContext(Dispatchers.IO) { dao.setsForNow(workout.id) }
+                val minutes = ((System.currentTimeMillis() - workout.startedAt) / 60_000).toInt()
+                val clock = if (minutes >= 60) "%d:%02d".format(minutes / 60, minutes % 60) else "${minutes}m"
+                tile.show("Running · ${sets.count { it.done != 0 }} of ${sets.size} sets", clock, active = true)
+            } else {
+                val last = withContext(Dispatchers.IO) { dao.recentWorkouts(1).first().firstOrNull() }
+                if (last == null) tile.show("Log today's workout")
+                else tile.show("Last: ${last.name} · ${ago(last.startedAt)}")
+            }
+        }
+    }
+
+    private fun ago(at: Long): String {
+        val start = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val days = if (at >= start) 0 else ((start - at) / 86_400_000L).toInt() + 1
+        return when (days) {
+            0 -> "today"
+            1 -> "yesterday"
+            else -> "$days days ago"
         }
     }
 
@@ -324,13 +381,16 @@ class TodayFragment : Fragment() {
         FocusState.live.observe(viewLifecycleOwner) { snapshot ->
             val state = snapshot ?: FocusState.Snapshot()
             val remaining = state.remainingSeconds.coerceAtLeast(0)
-            binding.tvMiniTime.text = String.format("%02d:%02d", remaining / 60, remaining % 60)
-            binding.tvMiniState.text = when {
-                !state.active -> "Ready when you are"
-                state.running && state.label.isNotBlank() -> state.label
-                state.running -> "Session running"
-                else -> "Paused"
-            }
+            tiles[TodayTiles.Kind.FOCUS]?.show(
+                when {
+                    !state.active -> "Ready when you are"
+                    state.running && state.label.isNotBlank() -> state.label
+                    state.running -> "Session running"
+                    else -> "Paused"
+                },
+                String.format("%02d:%02d", remaining / 60, remaining % 60),
+                active = state.active
+            )
         }
 
         viewModel.xpToastEvent.observe(viewLifecycleOwner) { event ->
