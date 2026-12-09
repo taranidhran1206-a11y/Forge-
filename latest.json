@@ -1,8 +1,8 @@
 {
- "versionCode": 41,
- "versionName": "2.4.2",
- "apk": "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/Forge-v2.4.2.apk",
- "sha256": "b1712c6a62924daa06ac401cc2c57562622b2af7b9062dad46d82b8005d05666",
- "size": 33170188,
- "notes": "Forge updates itself now: no more downloading and reinstalling.\nGym log redesign: muscle map, supersets, top sets, RPE, notes, plate calculator, share card.\nAlarm: your own sound, snooze rules, steps, scan, typing and memory missions, bedtime and an are-you-awake check.\nToday's plan and the focus timer are ready for the lock screen Now Bar."
+ "versionCode": 42,
+ "versionName": "2.4.3",
+ "apk": "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/Forge-v2.4.3.apk",
+ "sha256": "745912a257cf8862913fa4b0c9c5fd2f1d623d11c2d868b15d04d94864613bf2",
+ "size": 33178604,
+ "notes": "Today's shortcuts are now two columns of tiles, like Modes and Routines.\nA tile lights up in its own colour when something's on: a focus session, a workout (with its clock and sets), meals logged (with a bar to your calorie goal), an alarm set (with its time) or today's verdict (with the score)."
 }
