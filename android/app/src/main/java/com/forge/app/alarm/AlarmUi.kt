@@ -91,6 +91,12 @@ object AlarmUi {
         }
     }
 
+    /** For Today's tile: (time, "Tomorrow · Push-ups") for the next alarm, or null when none is on. */
+    fun tileLine(c: Context): Pair<String, String>? {
+        val (a, at) = AlarmStore.next(c) ?: return null
+        return time(c, a.hour, a.minute) to "${dayWord(at)} · ${a.challengeText}"
+    }
+
     /** The line on Today's card. */
     fun cardLine(c: Context): String {
         val (a, at) = AlarmStore.next(c) ?: return "Alarms you switch off with a mission"
