@@ -65,13 +65,13 @@ object TodayTiles {
         private fun paint(active: Boolean) {
             val c = root.context
             val radius = Kit.dpf(c, 24f)
-            val shape = if (active) {
+            val face = if (active) {
                 GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(kind.top, kind.bottom)).apply { cornerRadius = radius }
             } else {
                 GradientDrawable().apply { setColor(IDLE); cornerRadius = radius }
             }
             val mask = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = radius }
-            root.background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape, mask)
+            root.background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), face, mask)
             circle.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(if (active) 0x2E000000 else kind.accent)
@@ -93,7 +93,7 @@ object TodayTiles {
         Kind.values().toList().chunked(2).forEachIndexed { index, pair ->
             val row = LinearLayout(c).apply {
                 orientation = LinearLayout.HORIZONTAL
-                baselineAligned = false
+                isBaselineAligned = false
             }
             pair.forEachIndexed { i, kind ->
                 val tile = tile(c, kind) { onTap(kind) }

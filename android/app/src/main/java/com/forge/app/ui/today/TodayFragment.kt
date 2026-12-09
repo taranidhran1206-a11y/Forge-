@@ -148,7 +148,7 @@ class TodayFragment : Fragment() {
                 val sets = withContext(Dispatchers.IO) { dao.setsForNow(workout.id) }
                 val minutes = ((System.currentTimeMillis() - workout.startedAt) / 60_000).toInt()
                 val clock = if (minutes >= 60) "%d:%02d".format(minutes / 60, minutes % 60) else "${minutes}m"
-                tile.show("Running · ${sets.count { it.done }} of ${sets.size} sets", clock, active = true)
+                tile.show("Running · ${sets.count { it.done != 0 }} of ${sets.size} sets", clock, active = true)
             } else {
                 val last = withContext(Dispatchers.IO) { dao.recentWorkouts(1).first().firstOrNull() }
                 if (last == null) tile.show("Log today's workout")
