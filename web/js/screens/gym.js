@@ -2,7 +2,7 @@
 import * as S from "../store.js";
 import * as L from "../logic.js";
 import * as D from "../gym-data.js";
-import { muscleMap, showFills, heatFills, cropFor, blend, GROUP_REGIONS, FRONT_REGIONS } from "../musclemap.js";
+import { muscleMap, showFills, heatFills, GROUP_REGIONS } from "../musclemap.js";
 import { equipmentIcon } from "../gym-icons.js";
 import { h, label, sub, body, card, primary, secondary, accent, quiet, chip, input, dialog, confirm, toast, tabs, statsCard, stat, twoColumn, sectionHead, dot, num, mono, icon, linkCard, prompt, C } from "../ui.js";
 import { thumb, badge, pickType, pickRpe, plateCalculator, editNote } from "./gym-kit.js";
@@ -14,7 +14,12 @@ import { spark } from "./charts.js";
 export const tables = ["workouts", "gym_sets", "routines", "routine_items", "body_weights", "exercise_notes"];
 
 const SUPERSET_COLOURS = ["#E53935", "#64B5F6", "#B388FF", "#4DB6AC", "#FFB300"];
-const MUSCLE_TILES = ["Chest", "Biceps", "Triceps", "Back", "Shoulders", "Abs", "Quads", "Hamstrings", "Glutes", "Calves", "Forearms", "Traps", "Lower back", "Hips", "Neck", "Cardio"];
+// The muscle pictures in Explore, and the muscle groups each one opens.
+const MUSCLE_TILES = [
+  ["Chest", "chest", ["Chest"]], ["Back", "back", ["Back", "Traps", "Lower back"]], ["Shoulders", "shoulders", ["Shoulders"]],
+  ["Biceps", "biceps", ["Biceps"]], ["Triceps", "triceps", ["Triceps"]], ["Forearms", "forearms", ["Forearms"]],
+  ["Core", "core", ["Abs"]], ["Legs", "legs", ["Quads", "Hamstrings", "Glutes", "Calves", "Hips"]],
+];
 let seq = 0;
 const nextSeq = () => Date.now() * 100 + (seq++ % 100);
 
@@ -137,11 +142,9 @@ function exploreTab(page) {
   page.append(search, results, grids);
   const [byGroup, byKit] = D.counts();
   grids.append(label("By muscle"));
-  grids.append(h("div.grid3", MUSCLE_TILES.map((g) => {
-    const svg = g === "Cardio"
-      ? muscleMap({ fills: Object.fromEntries(FRONT_REGIONS.map((k) => [k, blend("#5E2421", "#E53935", 0.55)])), side: "front", detail: false })
-      : muscleMap({ fills: showFills(new Set(GROUP_REGIONS[g] || [])), side: "auto", crop: cropFor(g), detail: false });
-    return tile(svg, g === "Quads" ? "Quadriceps" : g, `${byGroup[g] || 0} exercises`, () => pick(g, { group: g, browse: true }));
+  grids.append(h("div.grid3", MUSCLE_TILES.map(([name, pic, groups]) => {
+    const count = groups.reduce((n, g) => n + (byGroup[g] || 0), 0);
+    return tile(`<img src="web/img/muscles/${pic}.webp" alt="" loading="lazy">`, name, `${count} exercises`, () => pick(name, { groups, browse: true }));
   })));
   grids.append(label("By equipment"));
   grids.append(h("div.grid3", D.EQUIPMENT.map((k) => tile(equipmentIcon(k.key), k.label, `${byKit[k.key] || 0} exercises`, () => pick(k.label, { equipment: k.key, browse: true })))));
@@ -168,7 +171,7 @@ function tile(svg, name, count, onClick) {
 
 // ═════════════ Progress ═════════════
 
-const RECOVERY = { WORKED: "#E53935", RECOVERING: "#E0A030", FRESH: "#2EAD62", IDLE: "#555555" };
+const RECOVERY = { WORKED: "#FE640A", RECOVERING: "#FF8564", FRESH: "#4CC38A", IDLE: "#555555" };
 
 function progressTab(page) {
   page.append(label("Muscle recovery"));
@@ -176,7 +179,7 @@ function progressTab(page) {
   const sets = finishedSets().filter((s) => s.startedAt >= since);
   const status = D.recovery(sets);
   const fills = {};
-  status.filter((s) => s.state !== "IDLE").forEach((s) => (GROUP_REGIONS[s.group] || []).forEach((r) => (fills[r] = blend(RECOVERY[s.state], "#262626", 0.12))));
+  status.filter((s) => s.state !== "IDLE").forEach((s) => (GROUP_REGIONS[s.group] || []).forEach((r) => (fills[r] = RECOVERY[s.state])));
   const rc = card(h("div", { style: { height: "250px" }, html: muscleMap({ fills, side: "both", label: "Muscle recovery map" }) }),
     h("div.hrow", { style: { justifyContent: "center", padding: "10px 0 6px", gap: "8px", flexWrap: "wrap" } },
       [["WORKED", "Worked hard"], ["RECOVERING", "Recovering"], ["FRESH", "Ready"]].map(([k, l]) => h("span.hrow", { style: { gap: "8px", marginRight: "8px" } }, dot(RECOVERY[k], 9), sub(l)))));
@@ -354,10 +357,10 @@ function exerciseCard(w, allSets, name, tag, tagColour) {
   c.append(h("div.sub", { style: { padding: "8px 0 6px" } }, hint || "First time logging this one"));
 
   const rest = restSeconds(w, name);
-  const kind = D.equipmentOf(ex?.equipment || "").key;
+  const kind = D.equipmentOf(ex?.equipment || "", name).key;
   c.append(h("div.chips", { style: { marginBottom: "8px" } },
     chip(rest === 0 ? "Rest off" : `Rest ${D.mmss(rest)}`, false, () => pickRest(name)),
-    ["barbell", "smith", "ezbar"].includes(kind) ? chip("Plates", false, () => plateCalculator(Math.max(0, ...list.map((s) => s.weightKg)))) : null));
+    ["barbell", "smith", "ezbar", "trapbar"].includes(kind) ? chip("Plates", false, () => plateCalculator(Math.max(0, ...list.map((s) => s.weightKg)))) : null));
 
   c.append(h("div.set-head", ["Set", "Previous", "Kg", "Reps", "RPE", ""].map((t) => label(t))));
   let n = 0;

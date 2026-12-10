@@ -1,14 +1,16 @@
 // Forge's muscle map (scripts/musclemap.py) drawn as SVG: a body front and back where any muscle can be lit.
 import { SHAPES } from "./muscle-shapes.js";
 
-export const MAIN = "#E53935";
-export const ALSO = "#8E2A26";
-const COOL = "#5E2421";
-const BODY = "#262626";
+// Tarani's muscle style: a black body, muscles in yellow, the worked ones in orange, the helpers in salmon.
+export const MAIN = "#FE640A";
+export const ALSO = "#FF8564";
+export const IDLE = "#FFC857";
+const COOL = "#FFB592";
+const BODY = "#000000";
 
 export const CROPS = {
-  UPPER: [14, 40, 186, 246], ARMS: [14, 60, 186, 282], TRUNK: [30, 96, 170, 290], HIPS: [34, 188, 166, 346],
-  THIGHS: [38, 214, 162, 350], LOWER_LEGS: [46, 300, 154, 418], NECK: [46, 0, 154, 140],
+  UPPER: [14, 40, 186, 246], ARMS: [14, 60, 186, 282], TRUNK: [30, 96, 170, 290], HIPS: [16, 186, 184, 352],
+  THIGHS: [16, 200, 184, 362], LOWER_LEGS: [46, 300, 154, 418], NECK: [46, 0, 154, 140],
 };
 export function cropFor(group) {
   switch (group) {
@@ -21,21 +23,6 @@ export function cropFor(group) {
     case "Neck": return CROPS.NECK;
     default: return null;
   }
-}
-
-// Shared gradients live once in the page, so every map can use them.
-function ensureDefs() {
-  if (document.getElementById("mm-defs")) return;
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.id = "mm-defs";
-  svg.setAttribute("width", "0"); svg.setAttribute("height", "0");
-  svg.style.position = "absolute";
-  svg.innerHTML = `<defs>
-    <linearGradient id="mm-muscle" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#454545"/><stop offset="1" stop-color="#333333"/></linearGradient>
-    <linearGradient id="mm-shade" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.14"/><stop offset="1" stop-color="#000" stop-opacity="0.18"/></linearGradient>
-  </defs>`;
-  document.body.prepend(svg);
 }
 
 // Rough area of each region on each side, for picking the side where lit muscles show most.
@@ -65,7 +52,6 @@ let uid = 0;
  * detail: fibres too (off for small thumbnails).
  */
 export function muscleMap({ fills = {}, side = "both", crop = null, detail = true, label = "" } = {}) {
-  ensureDefs();
   const box = crop || [0, 0, SHAPES.WIDTH, SHAPES.HEIGHT];
   const bw = box[2] - box[0], bh = box[3] - box[1];
   let sides = side === "both" ? ["front", "back"] : side === "auto" ? [prefersFront(fills) ? "front" : "back"] : [side];
@@ -82,28 +68,13 @@ export function muscleMap({ fills = {}, side = "both", crop = null, detail = tru
 }
 
 function figure(front, fills, detail, key) {
-  let g = SHAPES.BASE.map((d) => `<path d="${d}" fill="${BODY}"/>`).join("");
-  if (front) g += SHAPES.FRONT_DETAILS.map((d) => `<path d="${d}" fill="#303030" stroke="#1B1B1B" stroke-width="1"/>`).join("");
+  // Flat shapes with thick black gaps between them, like the muscle pictures in Explore.
+  let g = SHAPES.BASE.map((d) => `<path d="${d}" fill="${BODY}" stroke="${BODY}" stroke-width="3" stroke-linejoin="round"/>`).join("");
+  if (front) g += SHAPES.FRONT_DETAILS.map((d) => `<path d="${d}" fill="${IDLE}" stroke="${BODY}" stroke-width="1.6"/>`).join("");
   const regions = front ? SHAPES.FRONT : SHAPES.BACK;
   for (const [name, parts] of Object.entries(regions)) {
-    const lit = fills[name];
-    for (const d of parts) {
-      g += `<path d="${d}" fill="${lit || "url(#mm-muscle)"}" stroke="#1B1B1B" stroke-width="1"/>`;
-      if (lit) g += `<path d="${d}" fill="url(#mm-shade)"/>`;
-    }
-  }
-  if (detail) {
-    const fibres = front ? SHAPES.FRONT_FIBRES : SHAPES.BACK_FIBRES;
-    for (const [name, lines] of Object.entries(fibres)) {
-      const parts = regions[name];
-      if (!parts) continue;
-      const lit = fills[name];
-      const cid = `mmc${key}${name}`;
-      const color = lit ? mix(lit, "#ffffff", 0.45) : "#4A4A4A";
-      const op = lit ? 110 / 255 : 0x73 / 255;
-      g += `<clipPath id="${cid}">${parts.map((d) => `<path d="${d}"/>`).join("")}</clipPath>`;
-      g += `<g clip-path="url(#${cid})" fill="none" stroke="${color}" stroke-opacity="${op.toFixed(2)}" stroke-width="0.7" stroke-linecap="round">${lines.map((d) => `<path d="${d}"/>`).join("")}</g>`;
-    }
+    const fill = fills[name] || IDLE;
+    for (const d of parts) g += `<path d="${d}" fill="${fill}" stroke="${BODY}" stroke-width="1.6" stroke-linejoin="round"/>`;
   }
   return g;
 }

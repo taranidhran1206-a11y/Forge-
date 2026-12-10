@@ -31,16 +31,30 @@ export const photoUrl = (id, frame) => `https://raw.githubusercontent.com/yuhona
 export const custom = (name, group = "Other") => ({ name, group, primary: [], secondary: [], equipment: "", level: "", category: "strength", imageId: "", instructions: [], mechanic: "" });
 export const titleCase = (s) => s.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 
+// The equipment tiles in Explore, with the catalogue's equipment names each one covers.
 export const EQUIPMENT = [
   ["barbell", "Barbell", ["barbell", "olympic barbell"]], ["dumbbell", "Dumbbell", ["dumbbell"]],
-  ["bodyweight", "Bodyweight", ["body weight", "weighted", "assisted"]], ["kettlebell", "Kettlebell", ["kettlebell"]],
-  ["ezbar", "EZ bar", ["ez barbell", "ez bar"]], ["cable", "Cable", ["cable", "rope"]],
-  ["machine", "Machine", ["leverage machine", "machine", "upper body ergometer", "skierg machine", "stationary bike", "elliptical machine"]],
-  ["smith", "Smith machine", ["smith machine"]], ["sled", "Sled", ["sled machine"]], ["band", "Band", ["band", "resistance band"]],
-  ["medball", "Medicine ball", ["medicine ball"]], ["ball", "Stability ball", ["stability ball", "exercise ball", "bosu ball"]],
-  ["roller", "Roller", ["foam roll", "roller", "wheel roller"]], ["other", "Other", ["other", "hammer", ""]],
+  ["bodyweight", "Bodyweight", ["body weight", "assisted"]], ["kettlebell", "Kettlebell", ["kettlebell"]],
+  ["ezbar", "EZ bar", ["ez barbell", "ez bar"]], ["trapbar", "Trap bar", []], ["cable", "Cable", ["cable"]],
+  ["machine", "Machine", ["leverage machine", "machine", "upper body ergometer", "skierg machine", "stationary bike", "elliptical machine", "stepmill machine"]],
+  ["sledmachine", "Sled machine", ["sled machine"]], ["smith", "Smith machine", ["smith machine"]], ["powersled", "Power sled", []],
+  ["weighted", "Weighted", ["weighted"]], ["resistanceband", "Resistance band", ["resistance band"]], ["band", "Band", ["band"]],
+  ["suspension", "Suspension", []], ["medball", "Medicine ball", ["medicine ball"]], ["battlerope", "Battle rope", ["rope"]],
+  ["abroller", "Ab roller", ["wheel roller"]], ["ball", "Stability ball", ["stability ball", "exercise ball", "bosu ball"]],
+  ["foamroll", "Foam roller", ["foam roll", "roller"]], ["other", "Other", ["other", "hammer", ""]],
 ].map(([key, label, names]) => ({ key, label, names }));
-export const equipmentOf = (e) => EQUIPMENT.find((k) => k.names.includes(String(e).toLowerCase())) || EQUIPMENT[EQUIPMENT.length - 1];
+const byKey = Object.fromEntries(EQUIPMENT.map((k) => [k.key, k]));
+/** An exercise's equipment tile: by name first for kit the catalogue lumps in with others (trap bar, sled, TRX…). */
+export function equipmentOf(equipment, name = "") {
+  const n = String(name).toLowerCase();
+  if (/trap bar|hex bar/.test(n)) return byKey.trapbar;
+  if (/\bsled (push|pull|drag)|prowler|power sled/.test(n)) return byKey.powersled;
+  if (/suspension|\btrx\b|suspended/.test(n)) return byKey.suspension;
+  if (/battl(e|ing) rope/.test(n)) return byKey.battlerope;
+  if (/ab (roller|wheel)/.test(n)) return byKey.abroller;
+  return EQUIPMENT.find((k) => k.names.includes(String(equipment).toLowerCase())) || byKey.other;
+}
+const kitOf = (e) => equipmentOf(e.equipment, e.name).key;
 
 function rank(name, phrase, words) {
   if (!words.length || name === phrase) return 0;
@@ -57,7 +71,7 @@ export function search(query, group = null, limit = 80, equipment = null) {
   const phrase = words.join(" ");
   return catalogue()
     .filter((e) => !group || e.group === group)
-    .filter((e) => !equipment || equipmentOf(e.equipment).key === equipment)
+    .filter((e) => !equipment || kitOf(e) === equipment)
     .filter((e) => {
       if (!words.length) return true;
       const hay = `${e.name} ${e.group} ${e.primary.join(" ")} ${e.equipment}`.toLowerCase();
@@ -81,7 +95,7 @@ export function variations(of, limit = 12) {
 
 export function counts() {
   const g = {}, k = {};
-  catalogue().forEach((e) => { g[e.group] = (g[e.group] || 0) + 1; const q = equipmentOf(e.equipment).key; k[q] = (k[q] || 0) + 1; });
+  catalogue().forEach((e) => { g[e.group] = (g[e.group] || 0) + 1; const q = kitOf(e); k[q] = (k[q] || 0) + 1; });
   return [g, k];
 }
 

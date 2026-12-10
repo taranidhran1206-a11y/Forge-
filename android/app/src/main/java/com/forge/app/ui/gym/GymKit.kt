@@ -19,10 +19,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.core.graphics.PathParser
 import com.forge.app.R
 import com.forge.app.gym.GymCatalogue
 import com.forge.app.gym.Strength
@@ -48,118 +48,26 @@ object SetTypes {
     fun of(key: String): Type = ALL.firstOrNull { it.key == key } ?: ALL[0]
 }
 
-/** Line icons for the equipment tiles: light strokes with red plates and weights. */
-class EquipmentIcon(context: Context, private val key: String) : View(context) {
+/** The equipment tiles' pictures (drawn by scripts/equipment_art.py in Tarani's yellow, orange and black). */
+object EquipmentArt {
+    private val PICTURES = mapOf(
+        "barbell" to R.drawable.eq_barbell, "dumbbell" to R.drawable.eq_dumbbell, "bodyweight" to R.drawable.eq_bodyweight,
+        "kettlebell" to R.drawable.eq_kettlebell, "ezbar" to R.drawable.eq_ezbar, "trapbar" to R.drawable.eq_trapbar,
+        "cable" to R.drawable.eq_cable, "machine" to R.drawable.eq_machine, "sledmachine" to R.drawable.eq_sledmachine,
+        "smith" to R.drawable.eq_smith, "powersled" to R.drawable.eq_powersled, "weighted" to R.drawable.eq_weighted,
+        "resistanceband" to R.drawable.eq_resistanceband, "band" to R.drawable.eq_band, "suspension" to R.drawable.eq_suspension,
+        "medball" to R.drawable.eq_medball, "battlerope" to R.drawable.eq_battlerope, "abroller" to R.drawable.eq_abroller,
+        "ball" to R.drawable.eq_ball, "foamroll" to R.drawable.eq_foamroll, "other" to R.drawable.eq_other
+    )
 
-    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = 0xFFE0E0E0.toInt()
-    }
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val shapes: List<Triple<String, Float, Path>> by lazy {
-        (ICONS[key] ?: ICONS.getValue("other")).map { (role, d) ->
-            val width = role.drop(if (role.startsWith("RS")) 2 else 1).toFloatOrNull() ?: 2.2f
-            Triple(role.take(if (role.startsWith("RS")) 2 else 1), width, PathParser.createPathFromPathData(d))
-        }
-    }
+    fun of(key: String): Int = PICTURES[key] ?: R.drawable.eq_other
 
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val s = minOf(width, height) / 48f
-        canvas.save()
-        canvas.translate((width - 48f * s) / 2f, (height - 48f * s) / 2f)
-        canvas.scale(s, s)
-        shapes.forEach { (role, w, p) ->
-            when (role) {
-                "S" -> { stroke.color = 0xFFE0E0E0.toInt(); stroke.strokeWidth = w; canvas.drawPath(p, stroke) }
-                "D" -> { stroke.color = 0xFF6B1A17.toInt(); stroke.strokeWidth = w; canvas.drawPath(p, stroke) }
-                "RS" -> { stroke.color = Kit.RED; stroke.strokeWidth = w; canvas.drawPath(p, stroke) }
-                "R" -> { fill.color = Kit.RED; canvas.drawPath(p, fill) }
-                "L" -> { fill.color = 0xFFE0E0E0.toInt(); canvas.drawPath(p, fill) }
-            }
-        }
-        canvas.restore()
-    }
-
-    companion object {
-        private fun circle(cx: Float, cy: Float, r: Float) =
-            "M${cx - r} $cy a$r $r 0 1 0 ${r * 2} 0 a$r $r 0 1 0 ${-r * 2} 0 Z"
-
-        private val ICONS: Map<String, List<Pair<String, String>>> = mapOf(
-            "barbell" to listOf(
-                "S2" to "M4 24 L44 24",
-                "R" to "M9 13 h4 v22 h-4 Z", "R" to "M14 16 h3 v16 h-3 Z",
-                "R" to "M35 13 h4 v22 h-4 Z", "R" to "M31 16 h3 v16 h-3 Z",
-                "S2" to "M19 21 L19 27", "S2" to "M29 21 L29 27"
-            ),
-            "dumbbell" to listOf(
-                "S3" to "M16 24 L32 24",
-                "R" to "M9 15 h6 a2 2 0 0 1 2 2 v14 a2 2 0 0 1 -2 2 h-6 a2 2 0 0 1 -2 -2 v-14 a2 2 0 0 1 2 -2 Z",
-                "R" to "M33 15 h6 a2 2 0 0 1 2 2 v14 a2 2 0 0 1 -2 2 h-6 a2 2 0 0 1 -2 -2 v-14 a2 2 0 0 1 2 -2 Z"
-            ),
-            "bodyweight" to listOf(
-                "L" to circle(37f, 16.5f, 3.6f),
-                "S3.5" to "M34 21 L10 30",
-                "S2.5" to "M31 22 L31 33",
-                "S2.5" to "M10 30 L8 33",
-                "RS1.6" to "M5 36 L43 36"
-            ),
-            "kettlebell" to listOf(
-                "S3" to "M17 21 C16 9 32 9 31 21",
-                "R" to "M24 18 C33 18 38 24 38 31 C38 37 34 40 29 40 L19 40 C14 40 10 37 10 31 C10 24 15 18 24 18 Z"
-            ),
-            "ezbar" to listOf(
-                "S2" to "M4 24 L14 24 C17 24 18 20 21 20 C24 20 24 28 27 28 C30 28 31 24 34 24 L44 24",
-                "R" to "M8 14 h3 v20 h-3 Z", "R" to "M37 14 h3 v20 h-3 Z"
-            ),
-            "cable" to listOf(
-                "S2.5" to "M12 6 L12 42 M12 6 L33 6 M7 42 L20 42",
-                "S2" to circle(33f, 10f, 3f),
-                "S1.4" to "M33 13 L33 31",
-                "R" to "M27 31 h12 v3 h-12 Z",
-                "R" to "M15 24 h7 v16 h-7 Z"
-            ),
-            "machine" to listOf(
-                "S2.5" to "M8 42 L40 42 M17 42 L17 23 M17 23 L37 13",
-                "R" to "M15 30 h15 v4 h-15 Z",
-                "R" to "M12 16 h4 v16 h-4 Z",
-                "L" to circle(37f, 13f, 2.6f)
-            ),
-            "smith" to listOf(
-                "S2.5" to "M12 6 L12 42 M36 6 L36 42 M7 42 L41 42",
-                "S2" to "M5 20 L43 20",
-                "R" to "M7 14 h3 v12 h-3 Z", "R" to "M38 14 h3 v12 h-3 Z"
-            ),
-            "sled" to listOf(
-                "S2.5" to "M6 38 L37 38 C40 38 42 36 42 33",
-                "S2.5" to "M15 38 L15 17 M15 17 L23 11 M27 38 L27 27",
-                "R" to "M22 27 h10 v4 h-10 Z", "R" to "M22 32 h10 v4 h-10 Z"
-            ),
-            "band" to listOf(
-                "RS3.2" to "M9 19 C9 11 39 11 39 19 L39 29 C39 37 9 37 9 29 Z"
-            ),
-            "medball" to listOf(
-                "R" to circle(24f, 25f, 14f),
-                "D2" to "M10 25 L38 25",
-                "D2" to "M24 11 C31 17 31 33 24 39",
-                "D2" to "M24 11 C17 17 17 33 24 39"
-            ),
-            "ball" to listOf(
-                "R" to circle(24f, 26f, 16f),
-                "S2" to "M14 19 C16 14 21 11 27 12",
-                "S1.6" to "M10 42 L38 42"
-            ),
-            "roller" to listOf(
-                "R" to "M12 18 h22 a3 6 0 0 1 0 12 h-22 a3 6 0 0 1 0 -12 Z",
-                "L" to "M34 18 a3 6 0 1 0 0 12 a3 6 0 1 0 0 -12 Z",
-                "S1.4" to "M18 18 L18 30 M24 18 L24 30"
-            ),
-            "other" to listOf(
-                "S2.2" to circle(15f, 17f, 6f),
-                "R" to "M27 11 h12 v12 h-12 Z",
-                "S2.2" to "M14 39 L21 27 L28 39 Z",
-                "R" to circle(35f, 33f, 6f)
-            )
-        )
+    fun view(c: Context, key: String): ImageView = ImageView(c).apply {
+        setImageResource(of(key))
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        val pad = Kit.dp(c, 8)
+        setPadding(pad, pad, pad, pad)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 }
 

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- other: drawn by scripts/equipment_art.py. Edit the script, not this file. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="120dp" android:height="120dp"
+    android:viewportWidth="128" android:viewportHeight="128">
+    <group android:translateX="4" android:translateY="4">
+        <path android:pathData="M14,74h92a4,4 0 0,1 4,4v10a4,4 0 0,1 -4,4h-92a4,4 0 0,1 -4,-4v-10a4,4 0 0,1 4,-4z" android:fillColor="#FFC857" android:strokeColor="#000000" android:strokeWidth="3.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+        <path android:pathData="M48,40h28a18,18 0 0,1 18,18v0a18,18 0 0,1 -18,18h-28a18,18 0 0,1 -18,-18v0a18,18 0 0,1 18,-18z" android:fillColor="#FF8564" android:strokeColor="#000000" android:strokeWidth="3.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+        <path android:pathData="M22,58A12,18 0 1,0 46,58A12,18 0 1,0 22,58z" android:fillColor="#FE640A" android:strokeColor="#000000" android:strokeWidth="3.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+        <path android:pathData="M34,58m-6,0a6,8 0 1,0 12,0a4,5 0 1,0 -8,0" android:fillColor="#00000000" android:strokeColor="#000000" android:strokeWidth="2.4" android:strokeLineJoin="round" android:strokeLineCap="round" />
+    </group>
+</vector>
