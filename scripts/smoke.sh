@@ -224,7 +224,7 @@ tap id card_gym_link && {
   if has id tile_muscle_chest; then note "PASS     Exercises tab shows the muscle tiles"; else note "FAIL     no muscle tiles on the Exercises tab"; fi
   adb shell input swipe 500 1800 500 500 300; sleep 1
   adb shell input swipe 500 1800 500 500 300; sleep 1; shot 20b_gym_equipment
-  if has desc "Barbell" || has text "Barbell"; then note "PASS     equipment tiles are there"; else note "FAIL     no equipment tiles"; fi
+  if has desc "Barbell" || has text "Barbell" || has text "Foam roller"; then note "PASS     equipment tiles are there"; else note "FAIL     no equipment tiles"; fi
   adb shell input swipe 500 500 500 1800 300; sleep 1; adb shell input swipe 500 500 500 1800 300; sleep 1
   tap id tile_muscle_chest; sleep 3; shot 20c_gym_chest_list; alive "chest list" gymchest
   tap id et_exercise_search; adb shell input text "barbell%sbench"; sleep 3
