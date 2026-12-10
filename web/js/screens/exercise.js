@@ -174,8 +174,10 @@ function groupBy(list, key) {
 // ── the picker ──
 
 /** Full-screen list: search, muscle and equipment chips. With browse, tapping opens the page instead of picking. */
-export function pick(heading, { first = [], firstLabel = "Suggested", group = null, equipment = null, browse = false, onPick = () => {} } = {}) {
-  let muscle = group, kit = equipment, query = "";
+export function pick(heading, { first = [], firstLabel = "Suggested", group = null, groups = null, equipment = null, browse = false, onPick = () => {} } = {}) {
+  // A picture can stand for several groups (Legs: quads, hamstrings, glutes…); a chip then narrows it.
+  let muscle = groups && groups.length === 1 ? groups[0] : group, kit = equipment, query = "";
+  let within = groups && groups.length > 1 ? groups : null;
   const close = () => { el.remove(); layerClosed(); };
   const search = input("Search exercises, e.g. bench or chest", "", { label: "Search exercises" });
   const chipBox = h("div"), eqBox = h("div");
@@ -192,7 +194,9 @@ export function pick(heading, { first = [], firstLabel = "Suggested", group = nu
     const q = query.trim();
     const rows = [];
     if (!q && !muscle && !kit && first.length) { rows.push(label(firstLabel)); first.forEach((e) => rows.push(resultRow(e, () => chosen(e)))); rows.push(label("All exercises")); }
-    const results = D.search(q, muscle, q ? 100 : 200, kit);
+    const results = within && !muscle
+      ? D.search(q, null, 2000, kit).filter((e) => within.includes(e.group)).slice(0, q ? 100 : 200)
+      : D.search(q, muscle, q ? 100 : 200, kit);
     if (!browse && q.length >= 2 && !results.some((e) => e.name.toLowerCase() === q.toLowerCase())) {
       const nm = D.titleCase(q);
       rows.push(h("button.ex-row", { type: "button", onclick: () => { close(); onPick(D.custom(nm, muscle || "Other")); } },
@@ -205,8 +209,9 @@ export function pick(heading, { first = [], firstLabel = "Suggested", group = nu
     el.querySelector(".list").scrollTop = 0;
   };
   const drawChips = () => {
-    chipBox.replaceChildren(chips([chip("All muscles", !muscle, () => { muscle = null; drawChips(); refresh(); }),
-      ...[...D.GROUPS, "Neck", "Cardio"].map((g) => chip(g, muscle === g, () => { muscle = muscle === g ? null : g; drawChips(); refresh(); }))]));
+    const list = within || [...D.GROUPS, "Neck", "Cardio"];
+    chipBox.replaceChildren(chips([chip(within ? `All ${heading.toLowerCase()}` : "All muscles", !muscle, () => { muscle = null; drawChips(); refresh(); }),
+      ...list.map((g) => chip(g, muscle === g, () => { muscle = muscle === g ? null : g; drawChips(); refresh(); }))]));
     eqBox.replaceChildren(chips([chip("All equipment", !kit, () => { kit = null; drawChips(); refresh(); }),
       ...D.EQUIPMENT.map((k) => chip(k.label, kit === k.key, () => { kit = kit === k.key ? null : k.key; drawChips(); refresh(); }))]));
   };

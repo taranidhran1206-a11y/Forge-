@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- abroller: drawn by scripts/equipment_art.py. Edit the script, not this file. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="120dp" android:height="120dp"
+    android:viewportWidth="128" android:viewportHeight="128">
+    <group android:translateX="4" android:translateY="4">
+        <path android:pathData="M6,66L114,66A6,6 0 0,0 114,54L6,54A6,6 0 0,0 6,66z" android:fillColor="#FFC857" android:strokeColor="#000000" android:strokeWidth="3.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+        <path android:pathData="M10,52h10a6,6 0 0,1 6,6v4a6,6 0 0,1 -6,6h-10a6,6 0 0,1 -6,-6v-4a6,6 0 0,1 6,-6z" android:fillColor="#FE640A" android:strokeColor="#000000" android:strokeWidth="3.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+        <path android:pathData="M100,52h10a6,6 0 0,1 6,6v4a6,6 0 0,1 -6,6h-10a6,6 0 0,1 -6,-6v-4a6,6 0 0,1 6,-6z" android:fillColor="#FE640A" android:strokeColor="#000000" android:strokeWidth="3.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+        <path android:pathData="M30,60a30,30 0 1,0 60,0a30,30 0 1,0 -60,0z" android:fillColor="#000000" android:strokeColor="#000000" android:strokeWidth="3.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+        <path android:pathData="M40,60a20,20 0 1,0 40,0a20,20 0 1,0 -40,0z" android:fillColor="#FE640A" android:strokeColor="#000000" android:strokeWidth="3.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+        <path android:pathData="M53,60a7,7 0 1,0 14,0a7,7 0 1,0 -14,0z" android:fillColor="#FFC857" android:strokeColor="#000000" android:strokeWidth="3.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+    </group>
+</vector>

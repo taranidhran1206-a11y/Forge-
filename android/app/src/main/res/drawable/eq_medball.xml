@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- medball: drawn by scripts/equipment_art.py. Edit the script, not this file. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="120dp" android:height="120dp"
+    android:viewportWidth="128" android:viewportHeight="128">
+    <group android:translateX="4" android:translateY="4">
+        <path android:pathData="M14,60a46,46 0 1,0 92,0a46,46 0 1,0 -92,0z" android:fillColor="#FE640A" android:strokeColor="#000000" android:strokeWidth="3.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+        <path android:pathData="M24,34C44,52 76,52 96,34" android:fillColor="#00000000" android:strokeColor="#000000" android:strokeWidth="6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+        <path android:pathData="M24,86C44,68 76,68 96,86" android:fillColor="#00000000" android:strokeColor="#000000" android:strokeWidth="6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+        <path android:pathData="M46,52h28a6,6 0 0,1 6,6v4a6,6 0 0,1 -6,6h-28a6,6 0 0,1 -6,-6v-4a6,6 0 0,1 6,-6z" android:fillColor="#FFC857" android:strokeColor="#000000" android:strokeWidth="3.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+        <path android:pathData="M34,30A34,34 0 0,1 54,20" android:fillColor="#00000000" android:strokeColor="#FF8564" android:strokeWidth="5" android:strokeLineJoin="round" android:strokeLineCap="round" />
+    </group>
+</vector>

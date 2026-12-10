@@ -102,9 +102,8 @@ async function picture(data) {
   });
   y += 70;
   const svg = muscleMap({ fills: heatFills(heatOf(data.sets)), side: "both" }).replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" width="560" height="560" `);
-  const defs = document.getElementById("mm-defs").innerHTML;
   const img = new Image();
-  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.replace(/(<svg[^>]*>)/, `$1${defs}`));
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   await img.decode();
   g.drawImage(img, (W - 560) / 2, y, 560, 560);
   y += 560 + 30;

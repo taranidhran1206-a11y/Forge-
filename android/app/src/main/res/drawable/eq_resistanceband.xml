@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- resistanceband: drawn by scripts/equipment_art.py. Edit the script, not this file. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="120dp" android:height="120dp"
+    android:viewportWidth="128" android:viewportHeight="128">
+    <group android:translateX="4" android:translateY="4">
+        <path android:pathData="M23,26h74a9,9 0 0,1 9,9v0a9,9 0 0,1 -9,9h-74a9,9 0 0,1 -9,-9v0a9,9 0 0,1 9,-9z" android:fillColor="#FF8564" android:strokeColor="#000000" android:strokeWidth="3.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+        <path android:pathData="M19,52h74a9,9 0 0,1 9,9v0a9,9 0 0,1 -9,9h-74a9,9 0 0,1 -9,-9v0a9,9 0 0,1 9,-9z" android:fillColor="#FFC857" android:strokeColor="#000000" android:strokeWidth="3.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+        <path android:pathData="M27,78h74a9,9 0 0,1 9,9v0a9,9 0 0,1 -9,9h-74a9,9 0 0,1 -9,-9v0a9,9 0 0,1 9,-9z" android:fillColor="#FE640A" android:strokeColor="#000000" android:strokeWidth="3.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
+    </group>
+</vector>

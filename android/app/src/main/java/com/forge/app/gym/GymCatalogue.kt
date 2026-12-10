@@ -79,7 +79,7 @@ object GymCatalogue {
         val phrase = words.joinToString(" ")
         return all(context).asSequence()
             .filter { group == null || it.group == group }
-            .filter { equipment == null || Equipment.of(it.equipment).key == equipment }
+            .filter { equipment == null || Equipment.of(it).key == equipment }
             .filter { e ->
                 if (words.isEmpty()) true else {
                     val hay = "${e.name} ${e.group} ${e.primary.joinToString(" ")} ${e.equipment}".lowercase()
@@ -125,7 +125,7 @@ object GymCatalogue {
     /** How many exercises each muscle group and each equipment kind has. */
     fun counts(context: Context): Pair<Map<String, Int>, Map<String, Int>> {
         val list = all(context)
-        return list.groupingBy { it.group }.eachCount() to list.groupingBy { Equipment.of(it.equipment).key }.eachCount()
+        return list.groupingBy { it.group }.eachCount() to list.groupingBy { Equipment.of(it).key }.eachCount()
     }
 
     fun titleCase(name: String): String =
@@ -139,21 +139,49 @@ object Equipment {
     val ALL = listOf(
         Kind("barbell", "Barbell", setOf("barbell", "olympic barbell")),
         Kind("dumbbell", "Dumbbell", setOf("dumbbell")),
-        Kind("bodyweight", "Bodyweight", setOf("body weight", "weighted", "assisted")),
+        Kind("bodyweight", "Bodyweight", setOf("body weight", "assisted")),
         Kind("kettlebell", "Kettlebell", setOf("kettlebell")),
         Kind("ezbar", "EZ bar", setOf("ez barbell", "ez bar")),
-        Kind("cable", "Cable", setOf("cable", "rope")),
-        Kind("machine", "Machine", setOf("leverage machine", "machine", "upper body ergometer", "skierg machine", "stationary bike", "elliptical machine")),
+        Kind("trapbar", "Trap bar", emptySet()),
+        Kind("cable", "Cable", setOf("cable")),
+        Kind("machine", "Machine", setOf("leverage machine", "machine", "upper body ergometer", "skierg machine", "stationary bike", "elliptical machine", "stepmill machine")),
+        Kind("sledmachine", "Sled machine", setOf("sled machine")),
         Kind("smith", "Smith machine", setOf("smith machine")),
-        Kind("sled", "Sled", setOf("sled machine")),
-        Kind("band", "Band", setOf("band", "resistance band")),
+        Kind("powersled", "Power sled", emptySet()),
+        Kind("weighted", "Weighted", setOf("weighted")),
+        Kind("resistanceband", "Resistance band", setOf("resistance band")),
+        Kind("band", "Band", setOf("band")),
+        Kind("suspension", "Suspension", emptySet()),
         Kind("medball", "Medicine ball", setOf("medicine ball")),
+        Kind("battlerope", "Battle rope", setOf("rope")),
+        Kind("abroller", "Ab roller", setOf("wheel roller")),
         Kind("ball", "Stability ball", setOf("stability ball", "exercise ball", "bosu ball")),
-        Kind("roller", "Roller", setOf("foam roll", "roller", "wheel roller")),
+        Kind("foamroll", "Foam roller", setOf("foam roll", "roller")),
         Kind("other", "Other", setOf("other", "hammer", ""))
     )
 
-    fun of(equipment: String): Kind = ALL.firstOrNull { equipment.lowercase() in it.names } ?: ALL.last()
+    private val TRAP = Regex("trap bar|hex bar")
+    private val SLED = Regex("\\bsled (push|pull|drag)|prowler|power sled")
+    private val SUSPENSION = Regex("suspension|\\btrx\\b|suspended")
+    private val ROPE = Regex("battl(e|ing) rope")
+    private val ROLLER = Regex("ab (roller|wheel)")
+
+    /** An exercise's tile: by name first for kit the list lumps in with others (trap bar, sled, TRX…). */
+    fun of(exercise: GymCatalogue.Exercise): Kind = of(exercise.equipment, exercise.name)
+
+    fun of(equipment: String, name: String = ""): Kind {
+        val n = name.lowercase()
+        val key = when {
+            TRAP.containsMatchIn(n) -> "trapbar"
+            SLED.containsMatchIn(n) -> "powersled"
+            SUSPENSION.containsMatchIn(n) -> "suspension"
+            ROPE.containsMatchIn(n) -> "battlerope"
+            ROLLER.containsMatchIn(n) -> "abroller"
+            else -> null
+        }
+        key?.let { k -> byKey(k)?.let { return it } }
+        return ALL.firstOrNull { equipment.lowercase() in it.names } ?: ALL.last()
+    }
 
     fun byKey(key: String): Kind? = ALL.firstOrNull { it.key == key }
 }

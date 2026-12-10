@@ -28,7 +28,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.graphics.ColorUtils
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.lifecycleScope
@@ -348,9 +347,18 @@ class GymFragment : Fragment() {
 
     // ═════════════════════════ Exercises ═════════════════════════
 
+    /** Tarani's muscle pictures, each with the groups it opens. */
+    private class MuscleTile(val name: String, val picture: Int, val groups: List<String>)
+
     private val MUSCLE_TILES = listOf(
-        "Chest", "Biceps", "Triceps", "Back", "Shoulders", "Abs", "Quads", "Hamstrings", "Glutes",
-        "Calves", "Forearms", "Traps", "Lower back", "Hips", "Neck", "Cardio"
+        MuscleTile("Chest", R.drawable.muscle_chest, listOf("Chest")),
+        MuscleTile("Back", R.drawable.muscle_back, listOf("Back", "Traps", "Lower back")),
+        MuscleTile("Shoulders", R.drawable.muscle_shoulders, listOf("Shoulders")),
+        MuscleTile("Biceps", R.drawable.muscle_biceps, listOf("Biceps")),
+        MuscleTile("Triceps", R.drawable.muscle_triceps, listOf("Triceps")),
+        MuscleTile("Forearms", R.drawable.muscle_forearms, listOf("Forearms")),
+        MuscleTile("Core", R.drawable.muscle_core, listOf("Abs")),
+        MuscleTile("Legs", R.drawable.muscle_legs, listOf("Quads", "Hamstrings", "Glutes", "Calves", "Hips"))
     )
 
     private fun buildExplore(c: Context) {
@@ -364,30 +372,21 @@ class GymFragment : Fragment() {
         val (byGroup, byKit) = GymCatalogue.counts(c)
 
         exploreGrids.addView(Kit.label(c, "By muscle"))
-        exploreGrids.addView(GymKit.grid(c, MUSCLE_TILES.map { g ->
-            val map = MuscleMapView(c).apply {
-                if (g == "Cardio") {
-                    side = MuscleMapView.Side.FRONT
-                    heat(MuscleShapes.FRONT.keys.associateWith { 0.55f })
-                } else {
-                    side = MuscleMapView.Side.AUTO
-                    crop = MuscleMapView.cropFor(g)
-                    show(MuscleShapes.GROUPS[g].orEmpty().toSet())
-                }
+        exploreGrids.addView(GymKit.grid(c, MUSCLE_TILES.map { t ->
+            val picture = ImageView(c).apply {
+                setImageResource(t.picture)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
-            GymKit.tile(c, map, if (g == "Quads") "Quadriceps" else g, "${byGroup[g] ?: 0} exercises") {
-                ExerciseUi.pick(c, g, group = g, browse = scope)
-            }.apply { id = if (g == "Chest") R.id.tile_muscle_chest else View.NO_ID }
+            val count = t.groups.sumOf { byGroup[it] ?: 0 }
+            GymKit.tile(c, picture, t.name, "$count exercises") {
+                ExerciseUi.pick(c, t.name, groups = t.groups, browse = scope)
+            }.apply { id = if (t.name == "Chest") R.id.tile_muscle_chest else View.NO_ID }
         }))
 
         exploreGrids.addView(Kit.label(c, "By equipment"))
         exploreGrids.addView(GymKit.grid(c, Equipment.ALL.map { k ->
-            val icon = FrameLayout(c).apply {
-                val pad = Kit.dp(c, 14)
-                setPadding(pad, pad, pad, pad)
-                addView(EquipmentIcon(c, k.key), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            }
-            GymKit.tile(c, icon, k.label, "${byKit[k.key] ?: 0} exercises") {
+            GymKit.tile(c, EquipmentArt.view(c, k.key), k.label, "${byKit[k.key] ?: 0} exercises") {
                 ExerciseUi.pick(c, k.label, equipment = k.key, browse = scope)
             }
         }))
@@ -453,9 +452,9 @@ class GymFragment : Fragment() {
     }
 
     private fun recoveryColor(state: Muscles.State) = when (state) {
-        Muscles.State.WORKED -> Kit.RED
-        Muscles.State.RECOVERING -> 0xFFE0A030.toInt()
-        Muscles.State.FRESH -> 0xFF2EAD62.toInt()
+        Muscles.State.WORKED -> 0xFFFE640A.toInt()
+        Muscles.State.RECOVERING -> 0xFFFF8564.toInt()
+        Muscles.State.FRESH -> 0xFF4CC38A.toInt()
         Muscles.State.IDLE -> Kit.FG3
     }
 
@@ -464,7 +463,7 @@ class GymFragment : Fragment() {
         val status = Muscles.recovery(list, { GymCatalogue.find(c, it) })
         val colours = HashMap<String, Int>()
         status.filter { it.state != Muscles.State.IDLE }.forEach { s ->
-            MuscleShapes.GROUPS[s.group].orEmpty().forEach { colours[it] = ColorUtils.blendARGB(recoveryColor(s.state), 0xFF262626.toInt(), 0.12f) }
+            MuscleShapes.GROUPS[s.group].orEmpty().forEach { colours[it] = recoveryColor(s.state) }
         }
         recoveryMap.colors(colours)
         recoveryList.removeAllViews()
@@ -756,8 +755,8 @@ class GymFragment : Fragment() {
         val tools = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, Kit.dp(c, 8)) }
         val rest = restSeconds(name)
         tools.addView(Kit.chip(c, if (rest == 0) "Rest off" else "Rest ${GymKit.mmss(rest)}", false) { pickRest(name) }.apply { id = R.id.chip_rest })
-        val kind = Equipment.of(ex?.equipment ?: "").key
-        if (kind == "barbell" || kind == "smith" || kind == "ezbar") {
+        val kind = Equipment.of(ex?.equipment ?: "", name).key
+        if (kind == "barbell" || kind == "smith" || kind == "ezbar" || kind == "trapbar") {
             tools.addView(Kit.chip(c, "Plates", false) {
                 GymKit.plateCalculator(c, list.maxOfOrNull { it.weightKg } ?: 0.0)
             }.apply { id = R.id.chip_plates })

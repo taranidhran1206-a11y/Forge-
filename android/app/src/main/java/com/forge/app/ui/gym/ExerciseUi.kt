@@ -326,6 +326,7 @@ object ExerciseUi {
         first: List<GymCatalogue.Exercise> = emptyList(),
         firstLabel: String = "Suggested",
         group: String? = null,
+        groups: List<String>? = null,
         equipment: String? = null,
         browse: CoroutineScope? = null,
         onPick: (GymCatalogue.Exercise) -> Unit = {}
@@ -355,7 +356,9 @@ object ExerciseUi {
         val (eqScroll, eqChips) = Kit.chipRow(c)
         root.addView(eqScroll)
 
-        var muscle: String? = group
+        // A picture can stand for several groups (Legs: quads, hamstrings, glutes…); a chip then narrows it.
+        var muscle: String? = if (groups != null && groups.size == 1) groups[0] else group
+        val within: List<String>? = groups?.takeIf { it.size > 1 }
         var kit: String? = equipment
         var query = ""
         val items = mutableListOf<Any>() // String = section label, Exercise = row, Pair = custom
@@ -392,7 +395,7 @@ object ExerciseUi {
                             addView(Kit.sub(c, "Your own exercise"))
                             setOnClickListener {
                                 dialog?.dismiss()
-                                onPick(fallback(name, muscle ?: "Other"))
+                                onPick(fallback(name, muscle ?: within?.firstOrNull() ?: "Other"))
                             }
                         })
                     }
@@ -415,9 +418,12 @@ object ExerciseUi {
                 items.addAll(first)
                 items.add("All exercises")
             }
-            val results = GymCatalogue.search(c, q, muscle, limit = if (q.isEmpty()) 200 else 100, equipment = kit)
+            val limit = if (q.isEmpty()) 200 else 100
+            val results = if (within != null && muscle == null)
+                GymCatalogue.search(c, q, null, limit = 4000, equipment = kit).filter { it.group in within }.take(limit)
+            else GymCatalogue.search(c, q, muscle, limit = limit, equipment = kit)
             if (browse == null && q.length >= 2 && results.none { it.name.equals(q, true) }) items.add(GymCatalogue.titleCase(q) to true)
-            if (q.isEmpty() && (muscle != null || kit != null)) items.add("${results.size}${if (results.size >= 200) "+" else ""} exercises")
+            if (q.isEmpty() && (muscle != null || kit != null || within != null)) items.add("${results.size}${if (results.size >= 200) "+" else ""} exercises")
             items.addAll(results)
             if (results.isEmpty() && q.isNotEmpty()) items.add(if (browse == null) "Nothing matches. Add it as your own exercise above." else "Nothing matches")
             adapter.notifyDataSetChanged()
@@ -426,8 +432,8 @@ object ExerciseUi {
 
         fun renderChips() {
             chips.removeAllViews()
-            chips.addView(Kit.chip(c, "All muscles", muscle == null) { muscle = null; renderChips(); refresh() })
-            (Muscles.GROUPS + listOf("Neck", "Cardio")).forEach { g ->
+            chips.addView(Kit.chip(c, if (within != null) "All ${heading.lowercase()}" else "All muscles", muscle == null) { muscle = null; renderChips(); refresh() })
+            (within ?: (Muscles.GROUPS + listOf("Neck", "Cardio"))).forEach { g ->
                 chips.addView(Kit.chip(c, g, muscle == g) { muscle = if (muscle == g) null else g; renderChips(); refresh() })
             }
             eqChips.removeAllViews()
