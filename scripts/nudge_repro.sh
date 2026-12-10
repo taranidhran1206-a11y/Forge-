@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Runs on push to nudge/** (see .github/workflows/nudge-test.yml).
 # Pill-only check: does the time-nudge pill appear over another app, and how long does it stay up?
 # Clock stands in for TikTok. The tracker is set up through the debug build's own settings file.
 set -u
