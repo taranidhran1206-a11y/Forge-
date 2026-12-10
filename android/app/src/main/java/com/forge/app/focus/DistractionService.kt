@@ -129,8 +129,12 @@ class DistractionService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        handler.removeCallbacks(loop)
-        handler.post(loop)
+        // Restart the loop on its own thread: done from here, a tick running at that moment could
+        // re-post itself after the reset and leave two loops counting every second twice
+        handler.post {
+            handler.removeCallbacks(loop)
+            handler.post(loop)
+        }
         return START_STICKY
     }
 
