@@ -100,9 +100,10 @@ shot 01_today; alive "launch" launch
 # Settings from Today's gear: everything in one place
 if tap id btn_settings; then
   sleep 2; shot 01b_settings
-  if has text "Time tracker and nudges"; then note "PASS     Settings opens from Today"; else note "FAIL     Settings didn't open"; fi
+  # Section headings are drawn in capitals, so look for a row title instead
+  if has text "Time tracker" || has text "Your devices"; then note "PASS     Settings opens from Today"; else note "FAIL     Settings didn't open"; fi
   adb shell input swipe 540 1700 540 500 300; sleep 1; shot 01c_settings_more
-  tap text "Close" >/dev/null 2>&1 || adb shell input keyevent KEYCODE_BACK; sleep 2
+  adb shell input keyevent KEYCODE_BACK; sleep 2
 else
   note "FAIL     no Settings button on Today"
 fi
