@@ -104,6 +104,7 @@ class TodayFragment : Fragment() {
     private fun bindAccount() {
         val b = _binding ?: return
         val c = requireContext()
+        b.btnSettings.setOnClickListener { com.forge.app.ui.settings.SettingsUi.open(this) { bindAccount() } }
         if (!com.forge.app.sync.Account.configured) { b.btnAccount.visibility = View.GONE; return }
         b.btnAccount.visibility = View.VISIBLE
         val user = com.forge.app.sync.Account.user(c)
@@ -119,7 +120,7 @@ class TodayFragment : Fragment() {
             b.btnAccount.setPadding(com.forge.app.ui.kit.Kit.dp(c, 10), 0, 0, 0)
             b.btnAccount.contentDescription = "Sign in to sync"
         }
-        b.btnAccount.setOnClickListener { com.forge.app.sync.AccountUi.openSheet(this) { bindAccount() } }
+        b.btnAccount.setOnClickListener { com.forge.app.ui.settings.SettingsUi.open(this) { bindAccount() } }
     }
 
     private fun go(destination: Int) {

@@ -77,6 +77,17 @@
                         android:fontFamily="monospace"
                         android:textStyle="bold" />
                 </LinearLayout>
+                <!-- Settings: everything you can change, in one place -->
+                <ImageView
+                    android:id="@+id/btn_settings"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="10dp"
+                    android:padding="10dp"
+                    android:background="@drawable/bg_chip_neutral"
+                    android:contentDescription="Settings"
+                    android:src="@drawable/ic_settings" />
+
                 <!-- Account: your initial when signed in, a person when not; opens sign-in and sync -->
                 <TextView
                     android:id="@+id/btn_account"

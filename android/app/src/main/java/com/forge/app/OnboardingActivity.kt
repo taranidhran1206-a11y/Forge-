@@ -49,6 +49,11 @@ class OnboardingActivity : AppCompatActivity() {
 
         fun needed(c: Context): Boolean = !c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
 
+        /** For "Show the welcome again" in Settings. */
+        fun reset(c: Context) {
+            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, false).apply()
+        }
+
         fun markDone(c: Context) {
             c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, true).apply()
         }
@@ -78,7 +83,8 @@ class OnboardingActivity : AppCompatActivity() {
         setContentView(build())
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (at > 0 && busy == null) { at--; render() } else finishAffinity()
+                if (at > 0 && busy == null) { at--; render() }
+                else if (intent?.getBooleanExtra("replay", false) == true) finishOnboarding() else finishAffinity()
             }
         })
         render()
@@ -181,6 +187,8 @@ class OnboardingActivity : AppCompatActivity() {
 
     private fun finishOnboarding() {
         markDone(this)
+        // Replayed from Settings: Forge is already open underneath
+        if (intent?.getBooleanExtra("replay", false) == true) { finish(); return }
         startActivity(Intent(this, MainActivity::class.java))
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         finish()

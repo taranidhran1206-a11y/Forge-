@@ -97,6 +97,15 @@ else
   note "FAIL     no onboarding on first launch"
 fi
 shot 01_today; alive "launch" launch
+# Settings from Today's gear: everything in one place
+if tap id btn_settings; then
+  sleep 2; shot 01b_settings
+  if has text "Time tracker and nudges"; then note "PASS     Settings opens from Today"; else note "FAIL     Settings didn't open"; fi
+  adb shell input swipe 540 1700 540 500 300; sleep 1; shot 01c_settings_more
+  tap text "Close" >/dev/null 2>&1 || adb shell input keyevent KEYCODE_BACK; sleep 2
+else
+  note "FAIL     no Settings button on Today"
+fi
 # Lock-screen plan card
 adb shell dumpsys notification --noredact > "$OUT/notifications_plan.txt" 2>/dev/null
 if grep -q "|$PKG|2200|" "$OUT/notifications_plan.txt"; then note "PASS     Today's plan card is posted"; else note "FAIL     Today's plan card missing"; fi

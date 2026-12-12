@@ -27,6 +27,7 @@ import java.util.Locale
 object CrossDevice {
 
     private const val REMOTE = "forge_screen_remote"
+    private const val DEVICES = "forge_devices"
     private const val KEEP_DAYS = 35
 
     data class DeviceDay(
@@ -130,6 +131,7 @@ object CrossDevice {
                     val e = p.edit().putString(id, s)
                     p.all.keys.filter { it.removePrefix("screen_").take(10) < cutoff }.forEach { e.remove(it) }
                     e.apply()
+                    remember(c, o)
                     Distraction.live.postValue(System.currentTimeMillis())
                 } catch (_: Exception) {}
             }
@@ -165,6 +167,28 @@ object CrossDevice {
             } catch (_: Exception) { null }
         }.sortedByDescending { it.totalSeconds }
     }
+
+    /** A device you've used Forge on, and when its numbers last came in. */
+    data class Known(val device: String, val name: String, val kind: String, val seenAt: Long)
+
+    private fun remember(c: Context, o: JSONObject) {
+        val dev = o.optString("dev").ifEmpty { return }
+        val p = c.getSharedPreferences(DEVICES, Context.MODE_PRIVATE)
+        p.edit().putString(dev, JSONObject()
+            .put("name", o.optString("name", "Other device"))
+            .put("kind", o.optString("kind", "phone"))
+            .put("seen", System.currentTimeMillis()).toString()).apply()
+    }
+
+    /** Your other devices, most recently heard from first. */
+    fun known(c: Context): List<Known> =
+        c.getSharedPreferences(DEVICES, Context.MODE_PRIVATE).all.mapNotNull { (dev, v) ->
+            try {
+                val o = JSONObject(v as String)
+                if (dev == SyncEngine.deviceId(c)) null
+                else Known(dev, o.optString("name", "Other device"), o.optString("kind", "phone"), o.optLong("seen"))
+            } catch (_: Exception) { null }
+        }.sortedByDescending { it.seenAt }
 
     /** This device's day, in the same shape as the others'. */
     fun thisDevice(c: Context): DeviceDay {
