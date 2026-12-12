@@ -1,0 +1,93 @@
+GEMINI   gemini-3.8-flash -> TimeoutError
+GEMINI   gemini-3.5-flash -> TimeoutError
+GEMINI   gemini-flash-lite-latest -> 200
+Success
+MISSING  text=Wait
+UPGRADE  old version count='1/9'
+Success
+MISSING  text=Wait
+PASS     onboarding shows on first launch
+PASS     onboarding's second step is there
+ALIVE    after: launch
+PASS     Today's plan card is posted
+                android.title=String (Today's plan · 1/9 done)
+                android.subText=String (29% of the day has passed)
+                android.bigText=String (○  Meditate
+PASS     upgrade kept today's labors (1/9)
+ALIVE    after: tick labor
+LABORS   count before='1/9' after='0/9'
+PASS     ticking a labor changes the count
+ALIVE    after: open Focus
+ALIVE    after: start focus
+PASS     plan card hides while the focus timer runs
+FOCUS    label='REMAINING' time='24:49' (expect REMAINING)
+PASS     a nudge notification was posted while away
+PASS     the session notification is showing
+    NotificationRecord(0x002b6ab9: pkg=com.forge.app user=UserHandle{0} id=2002 tag=null importance=4 key=0|com.forge.app|2002|null|10192: Notification(channel=forge_focus_nudge shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0xffe53935 category=reminder actions=2 vis=PRIVATE))
+      key=0|com.forge.app|2002|null|10192
+    NotificationRecord(0x086eb0fc: pkg=com.forge.app user=UserHandle{0} id=2001 tag=null importance=2 key=0|com.forge.app|2001|null|10192: Notification(channel=forge_focus_session shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0xffe53935 actions=2 vis=PUBLIC))
+      key=0|com.forge.app|2001|null|10192
+  mSoundNotificationKey=0|com.forge.app|2002|null|10192
+MISSING  id=nav_focus
+ALIVE    after: return to Focus
+NUDGES   count='' drifts='' away=''
+MISSING  id=btn_focus_stop
+ALIVE    after: end focus
+FAIL     plan card did not come back
+MISSING  id=nav_focus
+MISSING  id=btn_distraction_toggle
+MISSING  id=tv_distraction_settings
+PASS     nothing to pick for the pill: it runs on its own
+MISSING  id=chip_stop_test
+STOP     hint=''
+MISSING  id=btn_goals
+MISSING  text=SAVE
+MISSING  text=Save
+FAIL     goals: ''
+MISSING  id=btn_choose_apps
+MISSING  text=Clock
+MISSING  text=Contacts
+MISSING  text=SAVE
+MISSING  text=Save
+MISSING  id=btn_preview_nudge
+FAIL     preview: no pill window
+FAIL     preview: no stop screen window
+MISSING  id=btn_stop_hold (the stop screen isn't in the UI dump)
+ALIVE    after: time nudge preview
+FAIL     no pill after a minute in the app today
+FAIL     distraction watch notification missing
+FAIL     0 pills in two minutes (expected 1)
+FAIL     no stop screen once the app passed its stop-screen time
+MISSING  id=btn_stop_leave
+FAIL     Leave didn't go home:     topResumedActivity=ActivityRecord{606097 u0 com.google.android.deskclock/com.android.deskclock.DeskClock t11}
+PASS     the stop screen is gone after leaving
+DISTRACT total='0s' nudges='0' walked_away='0'
+LIVE     ''
+FAIL     live line: ''
+FAIL     walked away count isn't 1
+ALIVE    after: open Gym
+PASS     Exercises tab shows the muscle tiles
+PASS     equipment tiles are there
+ALIVE    after: chest list
+PASS     the exercise page shows the muscles it works
+ALIVE    after: exercise how-to
+PASS     the set is a top set (T)
+PASS     typed weight survives the redraw
+PASS     RPE 8 saved on the set
+PASS     rest timer can be set per exercise
+PASS     the set stays ticked
+PASS     plate calculator: 60 kg is 20 a side
+MISSING  text=Close
+ALIVE    after: log a set
+PASS     two exercises linked as a superset
+MISSING  text=Finish
+ALIVE    after: finish workout
+PASS     the workout is saved
+PASS     the summary shows the muscles worked
+FAIL     finished workout not shown
+PASS     Progress shows the recovery map
+ALIVE    after: gym progress
+GYM      labors before='' after='2/9' (Exercise labor should tick)
+ALIVE    after: open Fuel
+PASS     first-time Fuel goal saved
+MISSING  text=Estimate
