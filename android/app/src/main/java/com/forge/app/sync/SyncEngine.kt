@@ -145,7 +145,7 @@ object SyncEngine {
         prefs(c).edit().clear().apply()
     }
 
-    private fun deviceId(c: Context): String {
+    internal fun deviceId(c: Context): String {
         val p = prefs(c)
         p.getString("device", null)?.let { return it }
         val id = (Settings.Secure.getString(c.contentResolver, Settings.Secure.ANDROID_ID) ?: UUID.randomUUID().toString()).take(16)

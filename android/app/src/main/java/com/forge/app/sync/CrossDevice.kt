@@ -36,7 +36,9 @@ object CrossDevice {
         val apps: Map<String, Int>,
         val labels: Map<String, String>,
         val nudges: Int,
-        val walked: Int
+        val walked: Int,
+        /** phone, tablet or pc */
+        val kind: String = "phone"
     ) {
         val totalSeconds: Int get() = apps.values.sum()
     }
@@ -159,9 +161,36 @@ object CrossDevice {
                 val labels = HashMap<String, String>()
                 o.optJSONObject("apps")?.let { a -> a.keys().forEach { apps[it] = a.optInt(it) } }
                 o.optJSONObject("labels")?.let { a -> a.keys().forEach { labels[it] = a.optString(it) } }
-                DeviceDay(o.optString("dev"), o.optString("name", "Other device"), date, apps, labels, o.optInt("nudges"), o.optInt("walked"))
+                DeviceDay(o.optString("dev"), o.optString("name", "Other device"), date, apps, labels, o.optInt("nudges"), o.optInt("walked"), o.optString("kind", "phone"))
             } catch (_: Exception) { null }
         }.sortedByDescending { it.totalSeconds }
+    }
+
+    /** This device's day, in the same shape as the others'. */
+    fun thisDevice(c: Context): DeviceDay {
+        val today = Distraction.today(c)
+        val labels = today.secondsByApp.keys.associateWith { Distraction.label(c, it) }
+        return DeviceDay(SyncEngine.deviceId(c), deviceName(c), Distraction.todayKey(), today.secondsByApp, labels,
+            today.nudges, today.walkedAway, if (isTablet(c)) "tablet" else "phone")
+    }
+
+    fun rank(kind: String): Int = when (kind) { "phone" -> 0; "tablet" -> 1; "pc" -> 2; else -> 3 }
+
+    private val COLOURS = intArrayOf(0xFFE53935.toInt(), 0xFF64B5F6.toInt(), 0xFFFFB300.toInt(), 0xFF00E676.toInt())
+
+    /** One colour per device, the same every day and the same as on the website: by kind, then device id. */
+    fun colours(c: Context): Map<String, Int> {
+        val devs = HashMap<String, String>()
+        devs[SyncEngine.deviceId(c)] = if (isTablet(c)) "tablet" else "phone"
+        c.getSharedPreferences(REMOTE, Context.MODE_PRIVATE).all.values.forEach { v ->
+            try {
+                val o = JSONObject(v as String)
+                val dev = o.optString("dev")
+                if (dev.isNotEmpty() && dev !in devs) devs[dev] = o.optString("kind", "phone")
+            } catch (_: Exception) {}
+        }
+        return devs.entries.sortedWith(compareBy<Map.Entry<String, String>> { rank(it.value) }.thenBy { it.key })
+            .mapIndexed { i, e -> e.key to COLOURS[i % COLOURS.size] }.toMap()
     }
 
     private fun daysAgo(n: Int): String {
