@@ -236,6 +236,10 @@ textarea.input { border-radius: 18px; resize: vertical; min-height: 96px; line-h
 .focus-stats { display: flex; margin-top: 14px; }
 .focus-stats > div { flex: 1; }
 .focus-stats .label { margin: 2px 0 0; font-size: 10px; }
+.week-bars { display: flex; gap: 8px; align-items: flex-end; height: 72px; margin-top: 8px; }
+.week-bars > div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.week-bars i { display: block; width: 100%; max-width: 28px; border-radius: 6px 6px 2px 2px; background: var(--red, #E53935); opacity: .85; }
+.week-bars span { font-size: 10px; color: var(--fg2); }
 
 /* ── Coach ── */
 .coach { display: flex; flex-direction: column; height: 100%; }

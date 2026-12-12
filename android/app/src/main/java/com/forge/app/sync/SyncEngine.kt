@@ -453,12 +453,13 @@ object SyncEngine {
         }
     }
 
-    /** Small settings kept in prefs rather than tables: verdicts and Fuel goals. */
+    /** Small things kept in prefs rather than tables: verdicts, Fuel goals and CrossDevice's tracked data. */
     private object KvSync {
         private const val TBL = "kv"
 
-        private fun local(c: Context): Map<String, String> {
+        private fun local(c: Context, device: String): Map<String, String> {
             val out = HashMap<String, String>()
+            out.putAll(CrossDevice.local(c, device))
             c.getSharedPreferences("forge_verdicts", Context.MODE_PRIVATE).all.forEach { (k, v) -> if (v is String) out["verdict_$k"] = v }
             val fuel = JSONObject()
             c.getSharedPreferences("forge_prefs", Context.MODE_PRIVATE).all.forEach { (k, v) ->
@@ -468,7 +469,8 @@ object SyncEngine {
             return out
         }
 
-        private fun apply(c: Context, id: String, s: String) {
+        private fun apply(c: Context, id: String, s: String, device: String) {
+            if (CrossDevice.received(c, id, s, device)) return
             when {
                 id.startsWith("verdict_") -> c.getSharedPreferences("forge_verdicts", Context.MODE_PRIVATE).edit().putString(id.removePrefix("verdict_"), s).apply()
                 id == "fuel_goals" -> {
@@ -495,18 +497,18 @@ object SyncEngine {
         suspend fun sync(c: Context, root: com.google.firebase.firestore.DocumentReference, device: String) {
             val fs = root.firestore
             val map = loadMap(c, TBL)
-            var mine = local(c)
+            var mine = local(c, device)
             val since = prefs(c).getLong("pull_kv", 0L)
             val docs = root.collection(TBL).whereGreaterThanOrEqualTo("u", maxOf(0L, since - OVERLAP_MS)).get(Source.SERVER).await().documents
             var maxU = since
             for (doc in docs) {
                 val s = doc.getString("s") ?: continue
                 val pending = mine[doc.id]?.let { cur -> map[doc.id]?.hash != h(cur) } ?: false
-                if (!pending && mine[doc.id] != s) apply(c, doc.id, s)
+                if (!pending && mine[doc.id] != s) apply(c, doc.id, s, device)
                 if (!pending) { putMap(c, TBL, doc.id, Entry(doc.id, h(s))); map[doc.id] = Entry(doc.id, h(s)) }
                 maxU = maxOf(maxU, doc.getLong("u") ?: 0L)
             }
-            mine = local(c)
+            mine = local(c, device)
             val now = System.currentTimeMillis()
             val writes = ArrayList<Pair<String, Map<String, Any?>>>()
             mine.forEach { (id, s) ->

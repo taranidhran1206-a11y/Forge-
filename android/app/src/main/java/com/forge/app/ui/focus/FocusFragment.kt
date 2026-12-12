@@ -662,11 +662,25 @@ class FocusFragment : Fragment() {
             else -> "Tracking all day · a pill every ${Distraction.PILL_EVERY_MIN} min, the stop screen at $stopAfter min"
         }
 
+        // This device's day plus what your other devices (tablet, other phone) sent through sync
         val today = Distraction.today(context)
-        b.tvDistractedTotal.text = Distraction.minutesText(today.totalSeconds)
-        b.tvDistractionNudges.text = today.nudges.toString()
-        b.tvDistractionLeft.text = today.walkedAway.toString()
-        val top = today.secondsByApp.entries.sortedByDescending { it.value }.take(4)
+        val others = com.forge.app.sync.CrossDevice.others(context)
+        val combined = today.secondsByApp.toMutableMap()
+        val otherLabels = HashMap<String, String>()
+        others.forEach { d ->
+            d.apps.forEach { (pkg, sec) -> combined[pkg] = (combined[pkg] ?: 0) + sec }
+            otherLabels.putAll(d.labels)
+        }
+        b.tvDistractedTotal.text = Distraction.minutesText(combined.values.sum())
+        b.tvDistractionNudges.text = (today.nudges + others.sumOf { it.nudges }).toString()
+        b.tvDistractionLeft.text = (today.walkedAway + others.sumOf { it.walked }).toString()
+        b.tvDistractionDevices.visibility = if (others.isEmpty()) View.GONE else View.VISIBLE
+        if (others.isNotEmpty()) {
+            val here = if (com.forge.app.sync.CrossDevice.isTablet(context)) "This tablet" else "This phone"
+            b.tvDistractionDevices.text = (listOf("$here ${Distraction.minutesText(today.totalSeconds)}") +
+                others.map { "${it.name} ${Distraction.minutesText(it.totalSeconds)}" }).joinToString(" · ")
+        }
+        val top = combined.entries.sortedByDescending { it.value }.take(4)
         val signature = top.joinToString("|") { "${it.key}:${it.value / 60}" }
         if (b.llDistractionApps.tag != signature) {
             b.llDistractionApps.tag = signature
@@ -674,7 +688,9 @@ class FocusFragment : Fragment() {
             val longest = top.firstOrNull()?.value ?: 1
             top.forEach { (pkg, seconds) ->
                 val row = layoutInflater.inflate(R.layout.item_bar_row, b.llDistractionApps, false)
-                row.findViewById<TextView>(R.id.tv_bar_name).text = Distraction.label(context, pkg)
+                val installed = Distraction.label(context, pkg)
+                row.findViewById<TextView>(R.id.tv_bar_name).text =
+                    if (installed == pkg.substringAfterLast('.')) otherLabels[pkg] ?: installed else installed
                 row.findViewById<TextView>(R.id.tv_bar_value).text = Distraction.minutesText(seconds)
                 row.findViewById<ProgressBar>(R.id.pb_bar).apply {
                     progressDrawable = ContextCompat.getDrawable(context, R.drawable.bg_xp_progress)

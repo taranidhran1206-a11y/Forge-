@@ -65,6 +65,28 @@ object PhysiqueUi {
         (0 until a.length()).map { Read(a.getJSONObject(it).getString("date"), a.getJSONObject(it).getString("text")) }
     } catch (_: Exception) { emptyList() }
 
+    /** The reads as the sync carries them; null when there are none. */
+    fun readsJson(c: Context): String? {
+        val list = reads(c)
+        if (list.isEmpty()) return null
+        val a = JSONArray()
+        list.forEach { a.put(JSONObject().put("date", it.date).put("text", it.text)) }
+        return a.toString()
+    }
+
+    /** Reads from your other devices, merged with this one's (newest first, 30 kept). */
+    fun mergeReads(c: Context, json: String) {
+        try {
+            val a = JSONArray(json)
+            val theirs = (0 until a.length()).map { Read(a.getJSONObject(it).getString("date"), a.getJSONObject(it).getString("text")) }
+            val all = (reads(c) + theirs).distinct().sortedByDescending { it.date }.take(30)
+            val out = JSONArray()
+            all.forEach { out.put(JSONObject().put("date", it.date).put("text", it.text)) }
+            dir(c).mkdirs()
+            readsFile(c).writeText(out.toString())
+        } catch (_: Exception) {}
+    }
+
     private fun saveRead(c: Context, r: Read) {
         val a = JSONArray()
         (listOf(r) + reads(c)).take(30).forEach { a.put(JSONObject().put("date", it.date).put("text", it.text)) }

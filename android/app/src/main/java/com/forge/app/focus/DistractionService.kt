@@ -43,6 +43,7 @@ class DistractionService : Service() {
 
         private const val POLL_MS = 3000L
         private const val FLUSH_EVERY_POLLS = 5
+        private const val SYNC_EVERY_MS = 15 * 60_000L
         /** A quick trip out (a share sheet, a reply in WhatsApp, the camera) doesn't restart the count. */
         private const val STREAK_GRACE_SECONDS = 90
 
@@ -312,8 +313,16 @@ class DistractionService : Service() {
         null
     }
 
+    private var lastSyncKick = 0L
+
     private fun flush() {
         Distraction.add(this, pending.toMap(), pendingNudges)
+        // Your other devices see today's screen time within about 15 minutes
+        val now = System.currentTimeMillis()
+        if (now - lastSyncKick >= SYNC_EVERY_MS) {
+            lastSyncKick = now
+            try { com.forge.app.sync.SyncWorker.kick(this) } catch (_: Exception) {}
+        }
         pending.clear()
         pendingNudges = 0
         try {

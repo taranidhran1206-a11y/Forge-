@@ -489,6 +489,14 @@
                                 </LinearLayout>
                             </LinearLayout>
                             <TextView
+                                android:id="@+id/tv_distraction_devices"
+                                style="@style/Forge.Sub"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:visibility="gone"
+                                android:text="This phone 40m · Galaxy Tab S9 FE 12m" />
+                            <TextView
                                 android:id="@+id/tv_distraction_live"
                                 style="@style/Forge.Sub"
                                 android:layout_width="match_parent"

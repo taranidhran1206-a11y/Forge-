@@ -1,7 +1,8 @@
 // Focus: the deep work timer, and the shield wall that notices when you leave the tab.
 import * as F from "../focus-state.js";
 import * as L from "../logic.js";
-import { h, icon, label, sub, card, chip, toast } from "../ui.js";
+import * as S from "../store.js";
+import { h, icon, label, sub, card, chip, toast, bar, C } from "../ui.js";
 
 export const tables = [];
 
@@ -42,7 +43,11 @@ export function render(main) {
       h("div.grow", h("div.row-text", "Shield wall is up"), sub("Leave this tab for 15 seconds during a session and it counts as a drift. Allow notifications and Forge calls you back."))),
     statsBox));
   right.append(card(label("Today"), h("div.today-focus")));
-  right.append(sub("The time tracker and app nudges need the phone: they watch Instagram, YouTube and the rest from Android.", "#555"));
+  // Screen time from Forge's time tracker on your phone and tablet, through sync
+  const screenBox = h("div");
+  right.append(screenBox);
+  const drawScreen = () => screenBox.replaceChildren(screenCard());
+  drawScreen();
 
   function draw(s) {
     const remaining = Math.max(0, s.remaining);
@@ -90,8 +95,66 @@ export function render(main) {
     F.onChange(draw),
     F.onComplete((m) => toast(`Focus session complete · ${m} min`, { long: true })),
     F.onDrift((s) => toast(`Away ${fmtAway(s)}. Back to it.`)),
+    S.onChange((t) => { if (t.has("kv")) drawScreen(); }),
   ];
   return () => offs.forEach((f) => f());
+}
+
+/** Each device's day from the time tracker (sync/CrossDevice.kt): kv screen_<date>_<device>. */
+function screenDays(date) {
+  return S.kvStore.keys()
+    .filter((k) => k.startsWith(`screen_${date}_`))
+    .map((k) => { try { return JSON.parse(S.kvStore.get(k)); } catch { return null; } })
+    .filter(Boolean);
+}
+
+const total = (d) => Object.values(d.apps || {}).reduce((a, b) => a + b, 0);
+
+function screenCard() {
+  const today = L.today();
+  const days = screenDays(today);
+  if (!days.length && !S.kvStore.keys().some((k) => k.startsWith("screen_"))) {
+    return sub("Screen time comes from Forge's time tracker on your phone and tablet. Turn it on there and today's numbers show up here.", "#555");
+  }
+  const apps = {}, labels = {};
+  let nudges = 0, walked = 0;
+  days.forEach((d) => {
+    Object.entries(d.apps || {}).forEach(([pkg, s]) => { apps[pkg] = (apps[pkg] || 0) + s; });
+    Object.assign(labels, d.labels || {});
+    nudges += d.nudges || 0;
+    walked += d.walked || 0;
+  });
+  const sum = Object.values(apps).reduce((a, b) => a + b, 0);
+  const top = Object.entries(apps).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const longest = top[0]?.[1] || 1;
+  // The last 7 days, all devices together
+  const week = [];
+  for (let i = 6; i >= 0; i--) {
+    const date = L.addDays(today, -i);
+    week.push([date, screenDays(date).reduce((a, d) => a + total(d), 0)]);
+  }
+  const weekMax = Math.max(1, ...week.map(([, s]) => s));
+  return card(
+    label("Screen time today · all devices"),
+    h("div.focus-stats", { style: { marginTop: "6px" } },
+      ...[[minutes(sum), "Distracted"], [String(nudges), "Nudges"], [String(walked), "Walked away"]].map(([v, l]) =>
+        h("div", h("div.num", v), label(l)))),
+    days.length
+      ? sub(days.sort((a, b) => total(b) - total(a)).map((d) => `${d.name || "Device"} ${minutes(total(d))}`).join(" · "))
+      : null,
+    ...top.map(([pkg, s]) => h("div.barrow", h("span.n", labels[pkg] || pkg.split(".").pop()), bar(s / longest, C.RED), h("span.v", minutes(s)))),
+    !top.length ? sub("Nothing tracked yet today.", "#555") : null,
+    h("div", { style: { marginTop: "14px" } }, label("Last 7 days")),
+    h("div.week-bars", ...week.map(([date, s]) =>
+      h("div", { title: `${date} · ${minutes(s)}` },
+        h("i", { style: { height: (s > 0 ? Math.max(6, (s / weekMax) * 100) : 0) + "%" } }),
+        h("span", new Date(date + "T12:00").toLocaleDateString(undefined, { weekday: "narrow" }))))),
+  );
+}
+
+function minutes(s) {
+  const m = Math.round(s / 60);
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
 }
 
 function fmtAway(s) {

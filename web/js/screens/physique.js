@@ -8,7 +8,16 @@ import { finishedSets } from "./exercise.js";
 
 const POSES = ["Front", "Side", "Back"];
 const shots = () => S.prefs.get("physique_shots", []);
-const reads = () => S.prefs.get("physique_reads", []);
+/** Hercules' reads from here and your other devices (kv physique_reads, sync/CrossDevice.kt); photos stay where they were taken. */
+const reads = () => {
+  let synced = [];
+  try { synced = JSON.parse(S.kvStore.get("physique_reads") || "[]"); } catch { /* not there yet */ }
+  const seen = new Set();
+  return [...S.prefs.get("physique_reads", []), ...synced]
+    .filter((r) => r && r.date && r.text && !seen.has(r.date + "\n" + r.text) && seen.add(r.date + "\n" + r.text))
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+    .slice(0, 30);
+};
 
 export function openPhysique() {
   const sh = sheet("Physique check", "Progress photos");
@@ -111,7 +120,9 @@ Be honest and specific, never insulting, no body-fat guesses, no diet numbers, n
 If the photos are too dark, blurry or don't show a body, say what to fix instead.
 Plain text, under 140 words, no markdown, no lists with symbols; short sentences.`;
     const text = (await G.ask(system, parts, { temperature: 0.5, maxTokens: 2000 })).trim();
-    S.prefs.set("physique_reads", [{ date: L.today(), text }, ...reads()].slice(0, 30));
+    const next = [{ date: L.today(), text }, ...reads()].slice(0, 30);
+    S.prefs.set("physique_reads", next);
+    S.kvStore.set("physique_reads", JSON.stringify(next.map((r) => ({ date: r.date, text: r.text }))));
     done();
   } catch (e) {
     toast(`Couldn't get a read: ${e.message}`, { long: true });
