@@ -1,8 +1,8 @@
 {
- "versionCode": 46,
- "versionName": "2.4.7",
- "apk": "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/Forge-v2.4.7.apk",
- "sha256": "6c60690caef5b2cca85eceaf01f1daad06b670587213ee7799e700baca854b3b",
- "size": 33352270,
- "notes": "Your phone, tablet and the website now share everything you track: screen time, nudges, nudge settings and goals, push-up alarms and physique reads, on top of your plan, focus, gym and meals.\nThe Focus card shows a tile for each device with its own screen time and top apps, and the app bars are split by device.\nThe time-nudge pill is sturdier, and if your phone hides it you get a notification instead. The Time tracker card says what happened to each pill.\nFixed the tracker sometimes counting time twice."
+ "versionCode": 47,
+ "versionName": "2.4.8",
+ "apk": "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/Forge-v2.4.8.apk",
+ "sha256": "dc19ad1d5ab2f621f3e5aa968f1c61ffc2d145cd10b63ea4aef7908d6629d293",
+ "size": 33364614,
+ "notes": "A proper welcome: what Forge does, Sign in with Google so your phone, tablet and the website share everything, then the permissions the nudges need. All skippable.\nToday has an account button next to your streak: your initial when signed in, tap it to sign in or sync.\nYour phone, tablet and the website share screen time, nudges, alarms and physique reads, with a tile for each device on Focus.\nThe time-nudge pill is sturdier, and the tracker no longer counts time twice."
 }
