@@ -1,8 +1,8 @@
 {
- "versionCode": 43,
- "versionName": "2.4.4",
- "apk": "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/Forge-v2.4.4.apk",
- "sha256": "9d638f349e9cbfe378305e92036bdbb4dab38fa921e7786f074e7a3aa91af82c",
- "size": 33339982,
- "notes": "The gym log's muscle tiles now use your own pictures: chest, back, shoulders, biceps, triceps, forearms, core and legs. Back and Legs open every group they cover, with chips to narrow it down.\nThe muscle maps match: black body, yellow muscles, orange for the main ones and salmon for helpers.\n21 equipment tiles in the same style, adding trap bar, power sled, weighted, resistance band, suspension, battle rope, ab roller and foam roller."
+ "versionCode": 46,
+ "versionName": "2.4.7",
+ "apk": "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/Forge-v2.4.7.apk",
+ "sha256": "6c60690caef5b2cca85eceaf01f1daad06b670587213ee7799e700baca854b3b",
+ "size": 33352270,
+ "notes": "Your phone, tablet and the website now share everything you track: screen time, nudges, nudge settings and goals, push-up alarms and physique reads, on top of your plan, focus, gym and meals.\nThe Focus card shows a tile for each device with its own screen time and top apps, and the app bars are split by device.\nThe time-nudge pill is sturdier, and if your phone hides it you get a notification instead. The Time tracker card says what happened to each pill.\nFixed the tracker sometimes counting time twice."
 }
