@@ -2,7 +2,7 @@
 import * as S from "../store.js";
 import * as L from "../logic.js";
 import * as Sync from "../sync.js";
-import { h, icon, label, sub, card, bar, accent, secondary, quiet, dialog, input, toast, fmtInt } from "../ui.js";
+import { h, icon, label, sub, card, bar, accent, secondary, quiet, dialog, input, toast, fmtInt, sheet } from "../ui.js";
 
 export const tables = ["labors", "xp_events", "daily_stats", "time_tracks", "reflections"];
 
@@ -101,6 +101,18 @@ function ago(ms) {
   if (m < 60) return `${m} min ago`;
   const hr = Math.round(m / 60);
   return hr < 24 ? `${hr} h ago` : new Date(ms).toLocaleDateString();
+}
+
+/** Today's account button opens this: the same sign-in and sync card, as a sheet. */
+export function openAccount() {
+  const sh = sheet("Account", "Sync across devices");
+  const box = card();
+  sh.page.append(box, sub("Signed in, Forge keeps your plan, focus, screen time, workouts, meals and rank the same on your phone, tablet and here. Photos stay on the device that took them.", "#555"));
+  const stop = Sync.watch(() => drawAccount(box));
+  const el = sh.el;
+  const obs = new MutationObserver(() => { if (!el.isConnected) { stop(); obs.disconnect(); } });
+  obs.observe(document.body, { childList: true });
+  drawAccount(box);
 }
 
 function drawAccount(box) {

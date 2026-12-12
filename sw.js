@@ -3,7 +3,7 @@
 // pictures and the exercise list come from the copy kept here first.
 const CACHE = "forge-web-v1";
 const SHELL = ["./", "index.html", "web/app.css", "web/js/app.js", "web/js/ui.js", "web/js/store.js", "web/js/logic.js",
-  "web/js/sync.js", "web/js/gemini.js", "web/js/icons.js", "web/js/sha1.js", "web/js/focus-state.js", "web/js/firebase-config.js",
+  "web/js/sync.js", "web/js/welcome.js", "web/js/gemini.js", "web/js/icons.js", "web/js/sha1.js", "web/js/focus-state.js", "web/js/firebase-config.js",
   "web/img/forge_axe.png", "web/img/coach_hercules.png", "web/img/icon-192.png", "manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {

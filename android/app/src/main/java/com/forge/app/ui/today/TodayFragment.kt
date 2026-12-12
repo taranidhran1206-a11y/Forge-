@@ -97,6 +97,29 @@ class TodayFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         refreshLinkCards()
+        bindAccount()
+    }
+
+    /** Your initial in a red ring when signed in; a person to tap when not. */
+    private fun bindAccount() {
+        val b = _binding ?: return
+        val c = requireContext()
+        if (!com.forge.app.sync.Account.configured) { b.btnAccount.visibility = View.GONE; return }
+        b.btnAccount.visibility = View.VISIBLE
+        val user = com.forge.app.sync.Account.user(c)
+        if (user != null) {
+            b.btnAccount.text = (user.name.ifBlank { user.email }).trim().take(1).uppercase()
+            b.btnAccount.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
+            b.btnAccount.setBackgroundResource(R.drawable.bg_chip_on)
+            b.btnAccount.contentDescription = "Account: ${user.email}"
+        } else {
+            b.btnAccount.text = ""
+            b.btnAccount.setBackgroundResource(R.drawable.bg_chip_neutral)
+            b.btnAccount.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_account, 0, 0, 0)
+            b.btnAccount.setPadding(com.forge.app.ui.kit.Kit.dp(c, 10), 0, 0, 0)
+            b.btnAccount.contentDescription = "Sign in to sync"
+        }
+        b.btnAccount.setOnClickListener { com.forge.app.sync.AccountUi.openSheet(this) { bindAccount() } }
     }
 
     private fun go(destination: Int) {

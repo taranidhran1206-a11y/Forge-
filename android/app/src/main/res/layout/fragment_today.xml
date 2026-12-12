@@ -77,6 +77,19 @@
                         android:fontFamily="monospace"
                         android:textStyle="bold" />
                 </LinearLayout>
+                <!-- Account: your initial when signed in, a person when not; opens sign-in and sync -->
+                <TextView
+                    android:id="@+id/btn_account"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="10dp"
+                    android:gravity="center"
+                    android:background="@drawable/bg_chip_neutral"
+                    android:contentDescription="Account and sync"
+                    android:textColor="#F5F5F5"
+                    android:textSize="@dimen/t_body"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <LinearLayout

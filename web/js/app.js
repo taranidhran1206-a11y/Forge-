@@ -3,6 +3,7 @@ import * as S from "./store.js";
 import * as L from "./logic.js";
 import { h, icon, clear } from "./ui.js";
 import * as Sync from "./sync.js";
+import * as Welcome from "./welcome.js";
 
 const TABS = [
   ["today", "Today", "today"],
@@ -101,6 +102,8 @@ async function boot() {
     if (L.today() !== day) { day = L.today(); L.ensureTodayLabors(); }
   }, 60_000);
   show();
+  // First visit: the welcome and Google sign-in (the phone app's onboarding, for the web)
+  if (Welcome.needed()) Welcome.showWelcome();
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }

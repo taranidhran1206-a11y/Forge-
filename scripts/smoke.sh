@@ -86,6 +86,16 @@ sleep 1; shot 00_splash
 sleep 11
 # The emulator's launcher sometimes shows "isn't responding" over the app; dismiss it
 for i in 1 2 3; do tap text "Wait" >/dev/null 2>&1 || break; sleep 2; done
+# First run: the onboarding (welcome, then sign-in). Look at both, then skip into the app.
+shot 00b_onboarding_welcome
+if has id btn_onboarding_next; then
+  note "PASS     onboarding shows on first launch"
+  tap id btn_onboarding_next; sleep 1; shot 00c_onboarding_second
+  if has id btn_onboarding_sign_in || has text "Let Forge reach you"; then note "PASS     onboarding's second step is there"; else note "FAIL     onboarding's second step missing"; fi
+  tap id btn_onboarding_skip; sleep 5
+else
+  note "FAIL     no onboarding on first launch"
+fi
 shot 01_today; alive "launch" launch
 # Lock-screen plan card
 adb shell dumpsys notification --noredact > "$OUT/notifications_plan.txt" 2>/dev/null

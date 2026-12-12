@@ -26,6 +26,18 @@ object AccountUi {
         render(fragment, card)
     }
 
+    /** The account sheet from Today's account button: the same card, full screen. */
+    fun openSheet(fragment: Fragment, onClose: () -> Unit) {
+        val c = fragment.requireContext()
+        var dialog: android.app.Dialog? = null
+        val (root, page) = Kit.sheet(c, "Account", "Sync across devices") { dialog?.dismiss() }
+        val card = Kit.card(c)
+        page.addView(card)
+        page.addView(Kit.sub(c, "Signed in, Forge keeps your plan, focus, screen time, workouts, meals and rank the same on your phone, tablet and the Forge website. Photos stay on the device that took them.", Kit.FG3))
+        render(fragment, card)
+        dialog = Kit.showFull(c, root).apply { setOnDismissListener { onClose() } }
+    }
+
     private fun render(fragment: Fragment, card: LinearLayout, busy: String? = null) {
         if (!fragment.isAdded) return
         val c = fragment.requireContext()

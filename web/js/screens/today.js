@@ -5,8 +5,29 @@ import * as F from "../focus-state.js";
 import { h, icon, label, secondary, card, bar, dialog, confirm, toast, input } from "../ui.js";
 import { openVerdict, saved as savedVerdict } from "./verdict.js";
 import { fuelLine, fuelToday } from "./fuel.js";
+import { openAccount } from "./rank.js";
+import * as Sync from "../sync.js";
 
 export const tables = ["labors", "xp_events", "daily_stats", "meals", "workouts", "kv"];
+
+/** Your initial when signed in, a person when not; opens sign-in and sync. */
+function accountButton() {
+  const btn = h("button.acct", { type: "button", onclick: () => openAccount() });
+  const draw = () => {
+    const u = Sync.state().user;
+    btn.classList.toggle("on", !!u);
+    btn.setAttribute("aria-label", u ? `Account: ${u.email}` : "Sign in to sync");
+    btn.title = u ? u.email : "Sign in to sync";
+    btn.replaceChildren(u
+      ? (u.photo ? h("img", { src: u.photo, alt: "", referrerPolicy: "no-referrer" }) : (u.name || u.email || "?").trim().slice(0, 1).toUpperCase())
+      : h("span", { html: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.9-3.6 3.9-5.5 7.5-5.5s6.6 1.9 7.5 5.5"/></svg>' }));
+  };
+  draw();
+  const stop = Sync.watch(draw);
+  const obs = new MutationObserver(() => { if (!btn.isConnected) { stop(); obs.disconnect(); } });
+  setTimeout(() => obs.observe(document.body, { childList: true, subtree: true }), 0);
+  return btn;
+}
 
 export function render(main, { go }) {
   const page = h("div.page.wide");
@@ -18,7 +39,8 @@ export function render(main, { go }) {
   page.append(h("div.today-head",
     h("img", { src: "web/img/forge_axe.png", alt: "" }),
     h("div.grow", label("Today's plan"), h("h1.title", L.fmtLong())),
-    h("div.streak", { title: "Streak" }, icon("flame"), String(L.streak()))));
+    h("div.streak", { title: "Streak" }, icon("flame"), String(L.streak())),
+    accountButton()));
 
   const left = h("div");
   const right = h("div");
