@@ -662,24 +662,44 @@ class FocusFragment : Fragment() {
             else -> "Tracking all day · a pill every ${Distraction.PILL_EVERY_MIN} min, the stop screen at $stopAfter min"
         }
 
-        val today = Distraction.today(context)
-        b.tvDistractedTotal.text = Distraction.minutesText(today.totalSeconds)
-        b.tvDistractionNudges.text = today.nudges.toString()
-        b.tvDistractionLeft.text = today.walkedAway.toString()
-        val top = today.secondsByApp.entries.sortedByDescending { it.value }.take(4)
-        val signature = top.joinToString("|") { "${it.key}:${it.value / 60}" }
+        // This device's day plus what your other devices (tablet, other phone) sent through sync
+        val devices = DeviceScreenTime.days(context)
+        val several = devices.size > 1
+        b.tvDistractedTotal.text = Distraction.minutesText(devices.sumOf { it.day.totalSeconds })
+        b.tvDistractionNudges.text = devices.sumOf { it.day.nudges }.toString()
+        b.tvDistractionLeft.text = devices.sumOf { it.day.walked }.toString()
+
+        // Apps matched by name across devices; each bar split into the devices' shares
+        val combined = HashMap<String, Int>()
+        devices.forEach { d -> d.byName.forEach { (n, sec) -> combined[n] = (combined[n] ?: 0) + sec } }
+        val top = combined.entries.sortedByDescending { it.value }.take(if (several) 5 else 4)
+        val signature = devices.joinToString("/") { d -> "${d.day.device}:${d.day.totalSeconds / 60}:${d.day.nudges}:${d.day.walked}" } +
+            "|" + top.joinToString("|") { "${it.key}:${it.value / 60}" }
         if (b.llDistractionApps.tag != signature) {
             b.llDistractionApps.tag = signature
+            b.flDistractionDevices.removeAllViews()
+            b.flDistractionDevices.visibility = if (several) View.VISIBLE else View.GONE
+            if (several) b.flDistractionDevices.addView(DeviceScreenTime.tiles(context, devices))
             b.llDistractionApps.removeAllViews()
             val longest = top.firstOrNull()?.value ?: 1
-            top.forEach { (pkg, seconds) ->
+            top.forEach { (name, seconds) ->
                 val row = layoutInflater.inflate(R.layout.item_bar_row, b.llDistractionApps, false)
-                row.findViewById<TextView>(R.id.tv_bar_name).text = Distraction.label(context, pkg)
+                row.findViewById<TextView>(R.id.tv_bar_name).text = name
                 row.findViewById<TextView>(R.id.tv_bar_value).text = Distraction.minutesText(seconds)
-                row.findViewById<ProgressBar>(R.id.pb_bar).apply {
-                    progressDrawable = ContextCompat.getDrawable(context, R.drawable.bg_xp_progress)
-                    max = longest.coerceAtLeast(1)
-                    progress = seconds
+                val pb = row.findViewById<ProgressBar>(R.id.pb_bar)
+                if (several) {
+                    // Swap the plain bar for one split by device
+                    val stack = DeviceScreenTime.StackBar(context).apply {
+                        set(devices.map { it.colour to (it.byName[name] ?: 0) }, longest)
+                    }
+                    val parent = pb.parent as android.view.ViewGroup
+                    val at = parent.indexOfChild(pb)
+                    parent.removeView(pb)
+                    parent.addView(stack, at, pb.layoutParams)
+                } else {
+                    pb.progressDrawable = ContextCompat.getDrawable(context, R.drawable.bg_xp_progress)
+                    pb.max = longest.coerceAtLeast(1)
+                    pb.progress = seconds
                 }
                 b.llDistractionApps.addView(row)
             }

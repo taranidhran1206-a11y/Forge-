@@ -236,6 +236,25 @@ textarea.input { border-radius: 18px; resize: vertical; min-height: 96px; line-h
 .focus-stats { display: flex; margin-top: 14px; }
 .focus-stats > div { flex: 1; }
 .focus-stats .label { margin: 2px 0 0; font-size: 10px; }
+.week-bars { display: flex; gap: 8px; align-items: flex-end; height: 84px; margin-top: 8px; }
+.week-bars > div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.week-bars .col { width: 100%; max-width: 28px; display: flex; flex-direction: column-reverse; gap: 2px; border-radius: 6px 6px 2px 2px; overflow: hidden; }
+.week-bars .col i { display: block; width: 100%; min-height: 3px; }
+.week-bars span { font-size: 10px; color: var(--fg2); }
+.bar.stack { display: flex; gap: 2px; background: var(--track); }
+.bar.stack > i { border-radius: 0; min-width: 2px; }
+.bar.stack > i:first-child { border-radius: 99px 0 0 99px; }
+.bar.stack > i:last-child { border-radius: 0 99px 99px 0; }
+.bar.stack > i:only-child { border-radius: 99px; }
+.device-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
+.device-tile { border: 1px solid #262626; border-top: 3px solid var(--dev); border-radius: 12px; padding: 12px 12px 10px; background: #141414; }
+.dev-head { display: flex; align-items: center; gap: 6px; color: var(--dev); }
+.dev-icon { display: inline-flex; }
+.dev-name { color: var(--fg); font-weight: 700; font-size: var(--t-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev-total { font-family: var(--mono); font-weight: 700; font-size: 22px; margin: 6px 0 2px; }
+.dev-meta { color: var(--fg2); font-size: 11px; margin-bottom: 6px; }
+.dev-app { display: flex; justify-content: space-between; gap: 8px; font-size: var(--t-small); color: var(--soft); padding: 2px 0; }
+.dev-app .v { font-family: var(--mono); color: var(--fg2); }
 
 /* ── Coach ── */
 .coach { display: flex; flex-direction: column; height: 100%; }

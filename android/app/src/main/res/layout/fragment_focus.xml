@@ -488,6 +488,13 @@
                                         android:text="Walked away" />
                                 </LinearLayout>
                             </LinearLayout>
+                            <!-- A tile per device once your tablet or other phone sends its screen time too -->
+                            <FrameLayout
+                                android:id="@+id/fl_distraction_devices"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="14dp"
+                                android:visibility="gone" />
                             <TextView
                                 android:id="@+id/tv_distraction_live"
                                 style="@style/Forge.Sub"

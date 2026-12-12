@@ -192,7 +192,8 @@ class FuelFragment : Fragment() {
             gravity = Gravity.CENTER_VERTICAL
             setOnClickListener { ResultSheet.open(c, viewLifecycleOwner.lifecycleScope, Estimate.fromMeal(m), m) }
         }
-        if (m.photo.isNotEmpty()) {
+        // The photo stays on the device that took it; meals synced from another device show without one
+        if (m.photo.isNotEmpty() && File(Photos.dir(c, "fuel"), m.photo).exists()) {
             val img = ImageView(c).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = GradientDrawable().apply { setColor(0xFF1E1E1E.toInt()); cornerRadius = Kit.dpf(c, 10f) }

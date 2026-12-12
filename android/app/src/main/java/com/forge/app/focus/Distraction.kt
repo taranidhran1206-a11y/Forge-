@@ -140,6 +140,57 @@ object Distraction {
         prefs(context).edit().putBoolean("customized", true).putStringSet("apps", apps).apply()
     }
 
+    // --- Carried to your other devices (sync/CrossDevice) ---
+
+    /** [apps] null = still the built-in list; [stopAfterMinutes] null = never changed. */
+    class SyncedSettings(val apps: Set<String>?, val stopAfterMinutes: Int?, val goals: String)
+
+    /** The settings you've chosen yourself; null while all are defaults, so a new device takes yours. */
+    fun syncedSettings(context: Context): SyncedSettings? {
+        val p = prefs(context)
+        val apps = if (p.getBoolean("customized", false)) p.getStringSet("apps", emptySet())?.toSet() ?: emptySet() else null
+        val stop = if (p.contains("stop_after_min")) p.getInt("stop_after_min", 30).takeIf { it != 2 } else null
+        val goals = p.getString("goals", "") ?: ""
+        if (apps == null && stop == null && goals.isBlank()) return null
+        return SyncedSettings(apps, stop, goals)
+    }
+
+    fun applySyncedSettings(context: Context, apps: Set<String>?, stopAfterMinutes: Int?, goals: String) {
+        val e = prefs(context).edit()
+        if (apps != null) e.putBoolean("customized", true).putStringSet("apps", apps)
+        if (stopAfterMinutes != null && prefs(context).getInt("stop_after_min", 30) != 2) e.putInt("stop_after_min", stopAfterMinutes.coerceIn(0, 240))
+        e.putString("goals", goals)
+        e.apply()
+        live.postValue(System.currentTimeMillis())
+    }
+
+    /** The last day before today that had numbers (kept when the day rolls over, so its final count still syncs). */
+    fun previousDay(context: Context): Pair<String, Today>? {
+        val p = prefs(context)
+        val date = p.getString("prev_date", null) ?: return null
+        if (date == todayKey()) return null
+        val map = mutableMapOf<String, Int>()
+        try {
+            val json = JSONObject(p.getString("prev_seconds", "{}") ?: "{}")
+            json.keys().forEach { key -> map[key] = json.optInt(key, 0) }
+        } catch (_: Exception) {
+        }
+        return date to Today(map, p.getInt("prev_nudges", 0), p.getInt("prev_walked", 0))
+    }
+
+    /** First write of a new day: keep the old day's numbers as the previous day before they're reset. */
+    private fun keepPrevious(context: Context) {
+        val p = prefs(context)
+        val date = p.getString("date", null) ?: return
+        if (date == todayKey()) return
+        p.edit()
+            .putString("prev_date", date)
+            .putString("prev_seconds", p.getString("seconds", "{}"))
+            .putInt("prev_nudges", p.getInt("nudges", 0))
+            .putInt("prev_walked", p.getInt("walked_away", 0))
+            .apply()
+    }
+
     fun isDistracting(context: Context, pkg: String): Boolean {
         if (pkg == context.packageName) return false
         chosenApps(context)?.let { return pkg in it }
@@ -215,6 +266,7 @@ object Distraction {
 
     @Synchronized
     fun addWalkedAway(context: Context) {
+        keepPrevious(context)
         val day = today(context)
         val p = prefs(context)
         val e = p.edit().putInt("walked_away", day.walkedAway + 1)
@@ -229,6 +281,7 @@ object Distraction {
     @Synchronized
     fun add(context: Context, seconds: Map<String, Int>, nudges: Int = 0) {
         if (seconds.isEmpty() && nudges == 0) return
+        keepPrevious(context)
         val day = today(context)
         val merged = day.secondsByApp.toMutableMap()
         seconds.forEach { (pkg, s) -> merged[pkg] = (merged[pkg] ?: 0) + s }
