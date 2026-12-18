@@ -14,14 +14,15 @@ import java.util.concurrent.TimeUnit
 
 /**
  * One place for every Gemini call (coach replies, reflection insights).
- * The default key is the one the Forge web app already ships with; a key
- * saved in the app's settings overrides it.
+ * By default calls go through Forge's proxy on the website, which adds the key on the
+ * server, so no key ships in the app. A key saved in Coach is used directly with Google.
  */
 object Gemini {
 
     private const val PREFS = "forge_prefs"
     private const val PREF_KEY = "gemini_key"
-    private const val DEFAULT_KEY_ENCODED = "QVEuQWI4Uk42SUlxcW9KcWd4SHNQUzdPUWVCSWxJS2JrdWpteVdFVHFlLXVnUXFYTVRqNWc="
+    /** Forge's Gemini proxy (netlify/functions/gemini.mjs): it adds the key on the server. */
+    private const val PROXY = "https://idyllic-buttercream-e7f30a.netlify.app/api/gemini"
 
     // Same model as the web app first. At busy times it stalls or answers 503, so it
     // gets a short wait before falling through to Flash models that were answering
@@ -51,15 +52,8 @@ object Gemini {
             .edit().putString(PREF_KEY, key.trim()).apply()
     }
 
-    private fun activeKey(context: Context): String {
-        val saved = savedKey(context)
-        if (saved.isNotEmpty()) return saved
-        return try {
-            String(Base64.decode(DEFAULT_KEY_ENCODED, Base64.DEFAULT)).trim()
-        } catch (_: Exception) {
-            ""
-        }
-    }
+    /** Your own key from Coach, or "" to go through Forge's proxy. */
+    private fun activeKey(context: Context): String = savedKey(context)
 
     /** Returns the model's reply, or throws [Failure] with a reason a person can read. */
     suspend fun generate(
@@ -69,7 +63,6 @@ object Gemini {
         maxTokens: Int = 2000
     ): String = withContext(Dispatchers.IO) {
         val key = activeKey(context)
-        if (key.isEmpty()) throw Failure("no API key is set")
 
         val contents = JSONArray()
         turns.filter { it.text.isNotBlank() }.forEach { turn ->
@@ -110,7 +103,6 @@ object Gemini {
         temperature: Double = 0.4
     ): String = withContext(Dispatchers.IO) {
         val key = activeKey(context)
-        if (key.isEmpty()) throw Failure("no API key is set")
         val arr = JSONArray()
         parts.forEach { p ->
             when (p) {
@@ -150,9 +142,14 @@ object Gemini {
             val call = client.newBuilder()
                 .callTimeout(if (attempt == 0) firstTry else laterTry, TimeUnit.SECONDS)
                 .build()
-            val request = Request.Builder()
-                .url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
-                .header("x-goog-api-key", key)
+            val builder = if (key.isNotEmpty()) {
+                Request.Builder()
+                    .url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+                    .header("x-goog-api-key", key)
+            } else {
+                Request.Builder().url("$PROXY?model=$model")
+            }
+            val request = builder
                 .post(body.toRequestBody("application/json".toMediaType()))
                 .build()
             try {
@@ -174,7 +171,7 @@ object Gemini {
                         lastError = "error ${response.code}" + if (message.isNotBlank()) ": ${message.take(140)}" else ""
                         errors.add("$model $lastError")
                         // A bad key or blocked request fails the same way on every model
-                        if (response.code == 400 || response.code == 401 || response.code == 403) {
+                        if (response.code == 400 || response.code == 401 || response.code == 403 || response.code == 503) {
                             throw Failure(lastError)
                         }
                     }

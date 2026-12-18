@@ -41,16 +41,14 @@ except Exception:
 PY
 }
 
-# --- Ask Gemini directly, to separate app faults from key or quota faults (the key is never printed)
+# --- Ask Gemini through Forge's proxy, the way the app does, to separate app faults from key or quota faults
 python3 - >> "$REPORT" 2>&1 <<'PY'
-import base64, json, re, urllib.request, urllib.error
-enc = re.search(r'DEFAULT_KEY_ENCODED = "([^"]+)"', open("android/app/src/main/java/com/forge/app/util/Gemini.kt").read()).group(1)
-key = base64.b64decode(enc).decode().strip()
+import json, urllib.request, urllib.error
 body = json.dumps({"contents": [{"role": "user", "parts": [{"text": "Reply with the single word ok"}]}]}).encode()
 for model in ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-lite-latest"]:
     req = urllib.request.Request(
-        "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
-        data=body, headers={"Content-Type": "application/json", "x-goog-api-key": key})
+        "https://idyllic-buttercream-e7f30a.netlify.app/api/gemini?model=%s" % model,
+        data=body, headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=12) as r:
             print("GEMINI   %s -> %s" % (model, r.status))
@@ -59,7 +57,7 @@ for model in ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-lite-latest"
             msg = json.loads(e.read().decode()).get("error", {}).get("message", "")
         except Exception:
             msg = ""
-        print("GEMINI   %s -> %s %s" % (model, e.code, msg[:220].replace(key, "<key>")))
+        print("GEMINI   %s -> %s %s" % (model, e.code, msg[:220]))
     except Exception as e:
         print("GEMINI   %s -> %s" % (model, type(e).__name__))
 PY

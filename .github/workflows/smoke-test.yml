@@ -16,6 +16,8 @@ jobs:
     - uses: actions/checkout@v4
     - name: List usable Gemini models
       run: python3 scripts/probe_models.py
+      env:
+        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
 
   smoke:
     runs-on: ubuntu-latest

@@ -149,7 +149,7 @@ object SettingsUi {
             AlarmUi.open(c, fragment.viewLifecycleOwner.lifecycleScope) { redraw() }
         })
         val key = Gemini.savedKey(c)
-        more.addView(line(c, "Coach API key", if (key.isEmpty()) "Using the built-in key" else "Your own key, ending ${key.takeLast(4)}") {
+        more.addView(line(c, "Coach API key", if (key.isEmpty()) "Using Forge's own key" else "Your own key, ending ${key.takeLast(4)}") {
             editCoachKey(c, redraw)
         })
         body.addView(more)
@@ -207,7 +207,7 @@ object SettingsUi {
         val box = FrameLayout(c).apply { setPadding(48, 24, 48, 0); addView(input) }
         AlertDialog.Builder(c, R.style.ForgeDialogTheme)
             .setTitle("Coach API key")
-            .setMessage("Leave empty to use the built-in key.")
+            .setMessage("Leave empty to use Forge's own key.")
             .setView(box)
             .setPositiveButton("Save") { _, _ -> Gemini.saveKey(c, input.text.toString()); onDone() }
             .setNegativeButton("Cancel", null)
