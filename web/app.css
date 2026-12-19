@@ -460,7 +460,7 @@ textarea.input { border-radius: 18px; resize: vertical; min-height: 96px; line-h
 .quest.done .qt { color: var(--fg2); }
 .reward { font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 8px; white-space: nowrap; }
 .reward.xp { color: var(--green-xp); background: #4CAF5022; }
-.reward.badge { color: var(--amber); background: #FFB30022; }
+.reward.toward { color: var(--amber); background: #FFB30022; }
 .quest.done .reward { color: var(--fg2); background: #171717; }
 .road { padding: 8px var(--card-pad); margin-bottom: 18px; }
 .step { display: flex; align-items: center; gap: 12px; min-height: 52px; border-radius: 12px; }

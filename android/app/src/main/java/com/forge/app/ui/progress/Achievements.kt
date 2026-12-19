@@ -58,11 +58,11 @@ object Achievements {
                 "+${f.laborXp} XP", true
             ),
             Quest("Write today's reflection", if (f.reflectedToday) "done" else "tonight", f.reflectedToday, "+15 XP", true),
-            Quest("Finish a focus session", if (f.focusedToday) "done" else "0/1", f.focusedToday, "badge", false),
-            Quest("Train", if (f.trainedToday) "logged" else "not yet", f.trainedToday, "badge", false)
+            Quest("Finish a focus session", if (f.focusedToday) "done" else "0/1", f.focusedToday, "Deep diver", false),
+            Quest("Train", if (f.trainedToday) "logged" else "not yet", f.trainedToday, "Gym rat", false)
         )
         if (f.proteinGoal > 0) {
-            list += Quest("Hit your protein", "${f.proteinEaten}/${f.proteinGoal} g", f.proteinEaten >= f.proteinGoal, "badge", false)
+            list += Quest("Hit your protein", "${f.proteinEaten}/${f.proteinGoal} g", f.proteinEaten >= f.proteinGoal, "Fuelled", false)
         }
         return list
     }

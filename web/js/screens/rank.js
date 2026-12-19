@@ -53,7 +53,7 @@ export function render(main) {
   left.append(h("div.card.quests", qs.map((q) => h("div.quest", { class: q.done ? "done" : "" },
     icon(q.done ? "check_done" : "check_pending", "qcheck"),
     h("div.grow", h("div.qt", q.title), h("div.mono.tiny", q.progress)),
-    h("span.reward", { class: q.xp ? "xp" : "badge" }, q.reward.toUpperCase())))));
+    h("span.reward", { class: q.xp ? "xp" : "toward", title: q.xp ? "" : `Counts toward the ${q.reward} badge` }, q.reward.toUpperCase())))));
 
   // The road through all ten ranks
   left.append(label("Rank road"));

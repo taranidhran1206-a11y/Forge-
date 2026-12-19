@@ -6,10 +6,10 @@ export function quests(f) {
   const list = [
     { title: "Clear today's labors", progress: `${f.laborsDone}/${f.laborsTotal}`, done: f.laborsTotal > 0 && f.laborsDone === f.laborsTotal, reward: `+${f.laborXp} XP`, xp: true },
     { title: "Write today's reflection", progress: f.reflectedToday ? "done" : "tonight", done: f.reflectedToday, reward: "+15 XP", xp: true },
-    { title: "Finish a focus session", progress: f.focusedToday ? "done" : "0/1", done: f.focusedToday, reward: "badge", xp: false },
-    { title: "Train", progress: f.trainedToday ? "logged" : "not yet", done: f.trainedToday, reward: "badge", xp: false },
+    { title: "Finish a focus session", progress: f.focusedToday ? "done" : "0/1", done: f.focusedToday, reward: "Deep diver", xp: false },
+    { title: "Train", progress: f.trainedToday ? "logged" : "not yet", done: f.trainedToday, reward: "Gym rat", xp: false },
   ];
-  if (f.proteinGoal > 0) list.push({ title: "Hit your protein", progress: `${f.proteinEaten}/${f.proteinGoal} g`, done: f.proteinEaten >= f.proteinGoal, reward: "badge", xp: false });
+  if (f.proteinGoal > 0) list.push({ title: "Hit your protein", progress: `${f.proteinEaten}/${f.proteinGoal} g`, done: f.proteinEaten >= f.proteinGoal, reward: "Fuelled", xp: false });
   return list;
 }
 

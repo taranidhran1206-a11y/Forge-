@@ -229,7 +229,7 @@ class ProgressFragment : Fragment() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = Kit.dp(c, 52)
-                contentDescription = "${q.title}, ${if (q.done) "done" else q.progress}, reward ${q.reward}"
+                contentDescription = "${q.title}, ${if (q.done) "done" else q.progress}, ${if (q.givesXp) "reward ${q.reward}" else "counts toward the ${q.reward} badge"}"
             }
             row.addView(ImageView(c).apply {
                 setImageResource(if (q.done) R.drawable.ic_check_done else R.drawable.ic_check_pending)
