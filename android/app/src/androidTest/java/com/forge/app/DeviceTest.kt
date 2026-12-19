@@ -146,7 +146,7 @@ class DeviceTest {
                 java.io.File(dir, "$name.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             }
         }
-        shot("widget_today", TodayPlanWidget().buildViews(context), 340, 200)
+        shot("widget_today", TodayPlanWidget().buildViews(context, TodayPlanWidget.rowsFor(200)), 340, 200)
         shot("widget_focus", FocusWidget().buildViews(context), 165, 165)
         shot("widget_fuel", FuelWidget().buildViews(context), 165, 165)
         shot("widget_rank", RankWidget().buildViews(context), 340, 84)

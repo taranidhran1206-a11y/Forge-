@@ -123,8 +123,8 @@ object Fuel {
         val o = JSONObject(Gemini.jsonOf(reply))
         val arr = o.optJSONArray("items")
         val items = if (arr == null) mutableListOf() else (0 until arr.length()).map {
-            val o = arr.getJSONObject(it)
-            FoodItem.fromJson(o).apply { lookup = o.optString("usda", "").trim() }
+            val item = arr.getJSONObject(it)
+            FoodItem.fromJson(item).apply { lookup = item.optString("usda", "").trim() }
         }.toMutableList()
         return Estimate(
             name = o.optString("name", "").trim(),

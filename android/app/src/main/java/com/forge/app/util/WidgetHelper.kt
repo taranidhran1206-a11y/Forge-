@@ -121,7 +121,7 @@ object WidgetHelper {
         fun ids(cls: Class<*>) = manager.getAppWidgetIds(ComponentName(app, cls))
         try {
             ids(TodayPlanWidget::class.java).takeIf { it.isNotEmpty() }?.let {
-                manager.updateAppWidget(it, TodayPlanWidget().buildViews(app))
+                TodayPlanWidget.updateAll(app, manager, it)
             }
             ids(RankWidget::class.java).takeIf { it.isNotEmpty() }?.let {
                 manager.updateAppWidget(it, RankWidget().buildViews(app))

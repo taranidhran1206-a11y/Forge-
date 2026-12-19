@@ -328,6 +328,8 @@ class ProgressFragment : Fragment() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setPadding(0, Kit.dp(c, 2), 0, Kit.dp(c, 6))
         })
+        // Push the bar or UNLOCKED to the bottom, so they line up across a row whatever the text above
+        tile.addView(Space(c), LinearLayout.LayoutParams(1, 0, 1f))
         if (b.unlocked) {
             tile.addView(TextView(c).apply {
                 text = "UNLOCKED"
@@ -336,7 +338,7 @@ class ProgressFragment : Fragment() {
                 setTextColor(gold)
             })
         } else {
-            tile.addView(Kit.bar(c, b.fraction, 0xFF808080.toInt(), 4), Kit.lp(top = Kit.dp(c, 2)))
+            tile.addView(Kit.bar(c, b.fraction, 0xFF808080.toInt(), 4), Kit.lp(h = Kit.dp(c, 4), top = Kit.dp(c, 2)))
             tile.addView(TextView(c).apply {
                 text = "${minOf(b.have, b.need)}/${b.need}"
                 typeface = Typeface.MONOSPACE

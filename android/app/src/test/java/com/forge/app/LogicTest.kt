@@ -170,4 +170,15 @@ class LogicTest {
         assertEquals("USDA · Rice, white, cooked", back.ref)
         assertTrue(!FoodItem("Rice", 1.0, 1.0, 0.0, 0.0, 0.0).toJson().has("ref"))
     }
+
+    @Test
+    fun todayWidgetShowsOnlyWholeLines() {
+        // 4x2 on a phone is about 200dp: three lines, not three and a half
+        assertEquals(3, com.forge.app.widget.TodayPlanWidget.rowsFor(200))
+        assertEquals(1, com.forge.app.widget.TodayPlanWidget.rowsFor(110))
+        assertEquals(6, com.forge.app.widget.TodayPlanWidget.rowsFor(400))
+        assertEquals(3, com.forge.app.widget.TodayPlanWidget.rowsFor(0))
+        // Bigger text, fewer lines
+        assertEquals(2, com.forge.app.widget.TodayPlanWidget.rowsFor(200, 1.3f))
+    }
 }

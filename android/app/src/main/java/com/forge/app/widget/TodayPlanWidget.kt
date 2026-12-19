@@ -34,6 +34,37 @@ class TodayPlanWidget : AppWidgetProvider() {
             WidgetHelper.pushAll(context)
         }
 
+        /**
+         * How many labor lines fit in [heightDp] without the last one being cut in half: the header, bar and
+         * next line take about 96dp, and each line about 27dp at normal text size.
+         */
+        fun rowsFor(heightDp: Int, fontScale: Float = 1f): Int {
+            if (heightDp <= 0) return 3
+            val row = 17f * fontScale.coerceAtLeast(1f) + 10f
+            return ((heightDp - 96 * fontScale.coerceAtLeast(1f)) / row).toInt().coerceIn(1, MAX_ROWS)
+        }
+
+        /** Rows for one placed widget, from the size the launcher gave it (portrait or landscape, as the phone is now). */
+        private fun rowsFor(context: Context, manager: AppWidgetManager, id: Int): Int = try {
+            val o = manager.getAppWidgetOptions(id)
+            val landscape = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            val h = o.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            rowsFor(h, context.resources.configuration.fontScale)
+        } catch (_: Exception) {
+            3
+        }
+
+        /** Redraws each placed Today's plan widget with as many lines as its own size fits. */
+        fun updateAll(context: Context, manager: AppWidgetManager, ids: IntArray) {
+            ids.forEach { id ->
+                try {
+                    manager.updateAppWidget(id, TodayPlanWidget().buildViews(context, rowsFor(context, manager, id)))
+                } catch (_: Exception) {
+                    // Never let one bad update take the widget down
+                }
+            }
+        }
+
         fun readLabors(context: Context): List<WidgetLabor> {
             val prefs = context.getSharedPreferences("forge_widget_prefs", Context.MODE_PRIVATE)
             val stored: List<WidgetLabor> = try {
@@ -95,17 +126,18 @@ class TodayPlanWidget : AppWidgetProvider() {
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        try {
-            appWidgetManager.updateAppWidget(appWidgetIds, buildViews(context))
-        } catch (_: Exception) {
-            // Never let one bad update take the widget down
-        }
+        updateAll(context, appWidgetManager, appWidgetIds)
         WidgetSyncOnUpdate.refresh(this, context)
     }
 
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle?) {
+        // Resized: show more or fewer lines to fit
+        updateAll(context, appWidgetManager, intArrayOf(appWidgetId))
+    }
 
-    /** Builds exactly what the launcher draws. Public so a device test can inflate it. */
-    fun buildViews(context: Context): RemoteViews {
+
+    /** Builds exactly what the launcher draws, with up to [rowsFit] labor lines. Public so a device test can inflate it. */
+    fun buildViews(context: Context, rowsFit: Int = 3): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_today_plan)
         val prefs = context.getSharedPreferences("forge_widget_prefs", Context.MODE_PRIVATE)
 
@@ -147,11 +179,12 @@ class TodayPlanWidget : AppWidgetProvider() {
         )
 
         // Keep the plan in order, but slide the window so the next open labor is always near the top
+        val fit = rowsFit.coerceIn(1, MAX_ROWS)
         val firstOpen = labors.indexOfFirst { !it.done }
-        val start = if (total <= MAX_ROWS) 0 else (firstOpen - 1).coerceIn(0, total - MAX_ROWS)
+        val start = if (total <= fit) 0 else (firstOpen - 1).coerceIn(0, total - fit)
 
         rows.forEachIndexed { index, ids ->
-            val labor = labors.getOrNull(start + index)
+            val labor = if (index < fit) labors.getOrNull(start + index) else null
             if (labor == null) {
                 views.setViewVisibility(ids[0], View.GONE)
                 return@forEachIndexed
@@ -191,16 +224,22 @@ class TodayPlanWidget : AppWidgetProvider() {
             }
         }
 
-        views.setTextViewText(R.id.tv_widget_next, nextLine(context, labors, firstOpen))
+        val nextShown = firstOpen >= 0 && firstOpen - start in 0 until fit
+        views.setTextViewText(R.id.tv_widget_next, nextLine(context, labors, firstOpen, nextShown))
         return views
     }
 
-    /** "cal> Eye-Level shift · Mon 14:00" when the calendar is on and has something, else "next> gym". */
-    private fun nextLine(context: Context, labors: List<WidgetLabor>, firstOpen: Int): CharSequence {
+    /**
+     * "cal> Eye-Level shift · Mon 14:00" when the calendar is on and has something; otherwise how many labors are
+     * left, and the next one by name only when it isn't already in the lines above.
+     */
+    private fun nextLine(context: Context, labors: List<WidgetLabor>, firstOpen: Int, nextShown: Boolean): CharSequence {
         val event = try { CalendarNext.next(context) } catch (_: Exception) { null }
+        val left = labors.count { !it.done }
         val (prompt, color, text) = when {
             event != null -> Triple("cal> ", 0xFF64B5F6.toInt(), "${event.title} · ${CalendarNext.whenText(context, event)}")
-            firstOpen >= 0 -> Triple("next> ", 0xFFFF5252.toInt(), labors[firstOpen].name)
+            firstOpen >= 0 && nextShown -> Triple("left> ", 0xFFFF5252.toInt(), "$left to go")
+            firstOpen >= 0 -> Triple("next> ", 0xFFFF5252.toInt(), "${labors[firstOpen].name} · $left to go")
             labors.isNotEmpty() -> Triple("done> ", 0xFF4CAF50.toInt(), "rest, or plan tomorrow")
             else -> Triple("$ ", 0xFF9E9E9E.toInt(), "open Forge to plan the day")
         }

@@ -143,7 +143,6 @@
     <!-- Dialog Style -->
     <style name="TerminalDialogTheme" parent="Theme.Material3.Dark.Dialog.Alert">
         <item name="colorPrimary">@color/red</item>
-        <item name="android:colorAccent">@color/red</item>
         <item name="colorSurface">@color/surface1</item>
         <item name="colorOnSurface">@color/fg</item>
         <item name="android:windowBackground">@color/surface1</item>

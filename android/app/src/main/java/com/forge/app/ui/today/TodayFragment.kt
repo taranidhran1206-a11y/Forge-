@@ -376,6 +376,13 @@ class TodayFragment : Fragment() {
         // Wide enough for the name and the four choices on a phone, not stretched across a tablet
         val screen = resources.displayMetrics.widthPixels
         dialog.window?.setLayout(minOf((screen * 0.9f).toInt(), com.forge.app.ui.kit.Kit.dp(context, 460)), ViewGroup.LayoutParams.WRAP_CONTENT)
+        forgeButtons(dialog)
+    }
+
+    /** Forge red for the main button and grey for Cancel, instead of the system's purple. */
+    private fun forgeButtons(dialog: AlertDialog) {
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(0xFFFF5252.toInt())
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(0xFF9E9E9E.toInt())
     }
 
     private fun partChipId(part: String) = when (part) {
@@ -393,12 +400,12 @@ class TodayFragment : Fragment() {
                 when (which) {
                     0 -> startFocusFor(labor.name)
                     1 -> showLaborDialog(labor)
-                    2 -> AlertDialog.Builder(requireContext(), R.style.TerminalDialogTheme)
+                    2 -> forgeButtons(AlertDialog.Builder(requireContext(), R.style.TerminalDialogTheme)
                         .setTitle("Delete labor")
                         .setMessage("Remove \"${labor.name}\"?")
                         .setPositiveButton("Delete") { _, _ -> viewModel.deleteLabor(labor) }
                         .setNegativeButton("Cancel", null)
-                        .show()
+                        .show())
                 }
             }
             .show()

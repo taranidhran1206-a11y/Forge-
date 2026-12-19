@@ -52,7 +52,8 @@ class CoachFragment : Fragment() {
         val dotStart = status.length
         status.append("● online")
         status.setSpan(android.text.style.ForegroundColorSpan(0xFF4CC38A.toInt()), dotStart, status.length, 0)
-        status.append(" · reads your day")
+        // The whole line fits beside [key] and [clear] on a tablet; a phone gets the short one
+        if (resources.configuration.screenWidthDp >= 600) status.append(" · reads your day")
         binding.tvCoachStatus.text = status
 
         val hello = android.text.SpannableStringBuilder()
