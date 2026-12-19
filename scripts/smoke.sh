@@ -512,7 +512,10 @@ tap text "Sign in with Google" && { sleep 6; shot 12b_sign_in; alive "tap Google
 tap id nav_progress; sleep 2
 for i in 1 2 3 4 5 6; do has id btn_check_update && break; adb shell input swipe 500 1800 500 500 300; sleep 1; done
 shot 12c_rank_app
+# The Now Bar line sits just under Check for updates: nudge down to it, then back so the button is on screen
+for i in 1 2 3; do has text "Lock screen Now Bar" && break; adb shell input swipe 500 1500 500 1150 300; sleep 1; done
 if has text "Lock screen Now Bar"; then note "PASS     Rank explains how to get Forge into the Now Bar"; else note "FAIL     no Now Bar card"; fi
+for i in 1 2 3; do has id btn_check_update && break; adb shell input swipe 500 1150 500 1500 300; sleep 1; done
 tap id btn_check_update; sleep 6; shot 12d_update_checked; alive "check for updates" updatecheck
 st=$(text_of tv_update_status); if [ -n "$st" ]; then note "PASS     update check: $st"; else note "FAIL     no update status"; fi
 # A pretend newer Forge (the real release APK, numbered 99) taken up to Android's install prompt.

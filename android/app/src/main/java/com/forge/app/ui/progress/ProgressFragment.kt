@@ -333,6 +333,7 @@ class ProgressFragment : Fragment() {
         if (b.unlocked) {
             tile.addView(TextView(c).apply {
                 text = "UNLOCKED"
+                gravity = Gravity.CENTER
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
                 setTextColor(gold)
@@ -341,6 +342,7 @@ class ProgressFragment : Fragment() {
             tile.addView(Kit.bar(c, b.fraction, 0xFF808080.toInt(), 4), Kit.lp(h = Kit.dp(c, 4), top = Kit.dp(c, 2)))
             tile.addView(TextView(c).apply {
                 text = "${minOf(b.have, b.need)}/${b.need}"
+                gravity = Gravity.CENTER
                 typeface = Typeface.MONOSPACE
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
                 setTextColor(Kit.FG2)
