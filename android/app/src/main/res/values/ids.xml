@@ -70,4 +70,7 @@
     <item name="tv_verdict_link" type="id" />
     <item name="tv_alarm_link" type="id" />
     <item name="tv_plan_link" type="id" />
+    <item name="btn_onboarding_skip" type="id" />
+    <item name="btn_onboarding_next" type="id" />
+    <item name="btn_onboarding_sign_in" type="id" />
 </resources>

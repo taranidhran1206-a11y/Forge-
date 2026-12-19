@@ -108,7 +108,7 @@ class CoachFragment : Fragment() {
             }
             AlertDialog.Builder(context, R.style.ForgeDialogTheme)
                 .setTitle("Coach API key")
-                .setMessage("Leave empty to use the built-in key.")
+                .setMessage("Leave empty to use Forge's own key.")
                 .setView(box)
                 .setPositiveButton("Save") { _, _ ->
                     com.forge.app.util.Gemini.saveKey(context, input.text.toString())

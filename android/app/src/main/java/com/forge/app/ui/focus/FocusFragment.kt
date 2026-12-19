@@ -473,18 +473,7 @@ class FocusFragment : Fragment() {
         }
     }
 
-    private fun openUsageAccess() {
-        Toast.makeText(requireContext(), "Find Forge in the list and allow usage access", Toast.LENGTH_LONG).show()
-        val packageUri = android.net.Uri.parse("package:${requireContext().packageName}")
-        try {
-            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, packageUri))
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-            } catch (_: Exception) {
-            }
-        }
-    }
+    private fun openUsageAccess() = com.forge.app.ui.settings.NudgeControls.openUsageAccess(requireContext())
 
     private fun openNotificationSettings() {
         val context = requireContext()
@@ -503,124 +492,17 @@ class FocusFragment : Fragment() {
         }
     }
 
-    @android.annotation.SuppressLint("BatteryLife")
-    private fun askBatteryUnrestricted() {
-        val context = requireContext()
-        try {
-            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                android.net.Uri.parse("package:${context.packageName}")))
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            } catch (_: Exception) {
-            }
-        }
-    }
+    private fun askBatteryUnrestricted() = com.forge.app.ui.settings.NudgeControls.askBatteryUnrestricted(requireContext())
 
-    private fun openOverlaySettings() {
-        val context = requireContext()
-        Toast.makeText(context, "Turn on \"Allow display over other apps\" for Forge", Toast.LENGTH_LONG).show()
-        try {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                android.net.Uri.parse("package:${context.packageName}")))
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
-            } catch (_: Exception) {
-            }
-        }
-    }
+    private fun openOverlaySettings() = com.forge.app.ui.settings.NudgeControls.openOverlay(requireContext())
 
     /** Your goals, one per line. Hercules brings them up in nudges. */
-    private fun editGoals() {
-        val context = requireContext()
-        val input = android.widget.EditText(context).apply {
-            setText(Distraction.goals(context).joinToString("\n"))
-            hint = "One per line, like:\nPass my finals\nRun a 10K\nSave for my first car"
-            minLines = 3
-            maxLines = 6
-            setTextColor(0xFFF5F5F5.toInt())
-            setHintTextColor(0xFF757575.toInt())
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or
-                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        }
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        val box = android.widget.FrameLayout(context).apply {
-            setPadding(pad, pad / 2, pad, 0)
-            addView(input)
-        }
-        AlertDialog.Builder(context, R.style.ForgeDialogTheme)
-            .setTitle("Your goals")
-            .setMessage("Up to five. Nudges ask if the scrolling is getting you closer to them.")
-            .setView(box)
-            .setPositiveButton("Save") { _, _ ->
-                Distraction.setGoals(context, input.text.toString())
-                renderDistraction()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-            .window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-        input.requestFocus()
-        input.setSelection(input.text.length)
-    }
+    private fun editGoals() = com.forge.app.ui.settings.NudgeControls.editGoals(requireContext()) { renderDistraction() }
 
     /** Shows the pill and then the stop screen over Forge, with today's real numbers where there are any. */
-    private fun previewNudge() {
-        val context = requireContext()
-        if (!NudgeOverlay.canShow(context)) {
-            openOverlaySettings()
-            return
-        }
-        val today = Distraction.today(context)
-        val top = today.secondsByApp.maxByOrNull { it.value }
-        val pkg = top?.key ?: "com.instagram.android"
-        val label = if (top != null) Distraction.label(context, pkg) else "Instagram"
-        val real = top?.value?.takeIf { it >= 60 }
-        val seconds = real ?: 30 * 60
-        // Real numbers when there are some; otherwise a believable example (30m of 2h 49m)
-        val screen = if (real != null) maxOf(Distraction.screenTimeSeconds(context), seconds) else (2 * 60 + 49) * 60
-        // Two nudges' worth of words, so the preview shows how they change
-        fun sample() = NudgeOverlay.Info(
-            pkg = pkg,
-            label = label,
-            headline = com.forge.app.focus.NudgeWords.headline(context, label),
-            appSeconds = seconds,
-            screenSeconds = screen,
-            line = com.forge.app.focus.NudgeWords.line(context, label, seconds, 1),
-            nextUp = nextOpenLabor(context),
-            nudgeNumber = today.nudges + 1
-        )
-        NudgeOverlay.preview(context, sample(), sample())
-    }
+    private fun previewNudge() = com.forge.app.ui.settings.NudgeControls.preview(requireContext())
 
-    private fun nextOpenLabor(context: android.content.Context): String? = try {
-        val prefs = context.getSharedPreferences("forge_widget_prefs", android.content.Context.MODE_PRIVATE)
-        val arr = org.json.JSONArray(prefs.getString("labors_json", "[]"))
-        (0 until arr.length()).map { arr.getJSONObject(it) }
-            .firstOrNull { !it.optBoolean("done", false) }
-            ?.optString("name")?.takeIf { it.isNotBlank() }
-    } catch (_: Exception) {
-        null
-    }
-
-    private fun showAppPicker() {
-        val context = requireContext()
-        val apps = Distraction.launcherApps(context)
-        if (apps.isEmpty()) return
-        val checked = BooleanArray(apps.size) { i -> Distraction.isDistracting(context, apps[i].first) }
-        AlertDialog.Builder(context, R.style.ForgeDialogTheme)
-            .setTitle("Distracting apps")
-            .setMultiChoiceItems(apps.map { it.second }.toTypedArray(), checked) { _, which, isChecked ->
-                checked[which] = isChecked
-            }
-            .setPositiveButton("Save") { _, _ ->
-                Distraction.setChosenApps(context, apps.indices.filter { checked[it] }.map { apps[it].first }.toSet())
-                renderDistraction()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
+    private fun showAppPicker() = com.forge.app.ui.settings.NudgeControls.pickApps(requireContext()) { renderDistraction() }
 
     private fun renderDistraction() {
         val b = _binding ?: return
@@ -673,13 +555,24 @@ class FocusFragment : Fragment() {
         val combined = HashMap<String, Int>()
         devices.forEach { d -> d.byName.forEach { (n, sec) -> combined[n] = (combined[n] ?: 0) + sec } }
         val top = combined.entries.sortedByDescending { it.value }.take(if (several) 5 else 4)
+        // Only one device so far: say what fills the spot next to it (sign in, fix sync, or set up the tablet)
+        val add = if (several || !com.forge.app.sync.Account.configured) null else {
+            val user = com.forge.app.sync.Account.user(context)
+            val error = com.forge.app.sync.SyncEngine.lastError(context)
+            val open = { com.forge.app.ui.settings.SettingsUi.open(this) { renderDistraction() } }
+            when {
+                user == null -> DeviceScreenTime.AddTile("Your tablet", "Sign in to see its screen time next to this one", false, open)
+                error != null -> DeviceScreenTime.AddTile("Sync isn't working", "Tap to see why. Your tablet shows up once it works", true, open)
+                else -> DeviceScreenTime.AddTile("Your tablet", "Sign in to Forge there with this account and turn on its time tracker", false, open)
+            }
+        }
         val signature = devices.joinToString("/") { d -> "${d.day.device}:${d.day.totalSeconds / 60}:${d.day.nudges}:${d.day.walked}" } +
-            "|" + top.joinToString("|") { "${it.key}:${it.value / 60}" }
+            "|" + top.joinToString("|") { "${it.key}:${it.value / 60}" } + "|" + (add?.title ?: "") + (add?.warn ?: "")
         if (b.llDistractionApps.tag != signature) {
             b.llDistractionApps.tag = signature
             b.flDistractionDevices.removeAllViews()
-            b.flDistractionDevices.visibility = if (several) View.VISIBLE else View.GONE
-            if (several) b.flDistractionDevices.addView(DeviceScreenTime.tiles(context, devices))
+            b.flDistractionDevices.visibility = if (several || add != null) View.VISIBLE else View.GONE
+            if (several || add != null) b.flDistractionDevices.addView(DeviceScreenTime.tiles(context, devices, add))
             b.llDistractionApps.removeAllViews()
             val longest = top.firstOrNull()?.value ?: 1
             top.forEach { (name, seconds) ->

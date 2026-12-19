@@ -178,6 +178,16 @@ textarea.input { border-radius: 18px; resize: vertical; min-height: 96px; line-h
 .today-head .title { margin: 0; }
 .streak { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: #171717; border: 1px solid #2E2E2E; font-weight: 700; font-family: var(--mono); }
 .streak svg { width: 16px; height: 16px; }
+.acct { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  background: #171717; border: 1px solid #2E2E2E; color: var(--fg); font-weight: 700; cursor: pointer; overflow: hidden; padding: 0; }
+.acct.on { border-color: var(--red, #E53935); background: #2A1414; }
+.acct img { width: 100%; height: 100%; object-fit: cover; }
+.welcome .page { max-width: 560px; }
+.welcome-hero { display: flex; flex-direction: column; gap: 14px; margin: 4px 0 22px; }
+.welcome-hero img { width: 64px; height: 64px; }
+.welcome-hero .body { color: var(--fg2); font-size: 17px; line-height: 1.5; }
+.welcome-features { display: grid; gap: 14px; margin-bottom: 22px; }
+.wf { border-left: 3px solid var(--red, #E53935); padding-left: 12px; }
 .week { display: flex; justify-content: space-between; margin-bottom: 18px; }
 .week > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0; border-radius: 12px; max-width: 48px; }
 .week > div.today { background: #151515; }

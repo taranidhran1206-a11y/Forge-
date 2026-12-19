@@ -1626,7 +1626,8 @@ function renderRefLog(){
 document.getElementById('refInp').addEventListener('keydown',e=>{if(e.key==='Enter')sendRef()});
 
 // ==================== COACH (TERMINAL + GEMINI AI) ====================
-let geminiKey=atob('QVEuQWI4Uk42SUlxcW9KcWd4SHNQUzdPUWVCSWxJS2JrdWpteVdFVHFlLXVnUXFYTVRqNWc=');
+// The key stays on the server: requests go through Forge's proxy (netlify/functions/gemini.mjs)
+const geminiKey=true;
 
 function saveGeminiKey(){/* key hardcoded */}
 // ===== DICTATION =====
@@ -1735,7 +1736,7 @@ async function sendMsg(){
     const ctx=buildCoachContext();
     const messages=buildGeminiMessages(msg,ctx);
 
-    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+geminiKey,{
+    const res=await fetch('/api/gemini?model=gemini-3.8-flash',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({

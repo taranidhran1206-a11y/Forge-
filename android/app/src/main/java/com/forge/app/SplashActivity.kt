@@ -31,7 +31,9 @@ class SplashActivity : AppCompatActivity() {
     private fun navigateToMain() {
         if (isFinishing) return
         handler.removeCallbacksAndMessages(null)
-        startActivity(Intent(this, MainActivity::class.java).putExtra("forge_update", intent?.getBooleanExtra("forge_update", false) == true))
+        // First run (and once for anyone who updated from before onboarding existed): the welcome and sign-in
+        if (OnboardingActivity.needed(this)) startActivity(Intent(this, OnboardingActivity::class.java))
+        else startActivity(Intent(this, MainActivity::class.java).putExtra("forge_update", intent?.getBooleanExtra("forge_update", false) == true))
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         finish()
     }

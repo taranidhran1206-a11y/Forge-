@@ -29,7 +29,7 @@ export function render(main) {
   wrap.append(h("div.coach-head",
     h("img", { src: "web/img/coach_hercules.png", alt: "" }),
     h("h1.title", "Coach"),
-    chip("API key", false, () => prompt("Coach API key", { value: G.savedKey(), placeholder: "Paste your Gemini API key", message: "Leave empty to use the built-in key." }, (k) => G.saveKey(k))),
+    chip("API key", false, () => prompt("Coach API key", { value: G.savedKey(), placeholder: "Paste your Gemini API key", message: "Leave empty to use Forge's own key." }, (k) => G.saveKey(k))),
     chip("Clear", false, () => confirm("Clear chat", "Delete all messages? This cannot be undone.", "Clear", () => messages().forEach((m) => S.remove("coach_messages", m.id))))));
   msgsEl = h("div.msgs");
   wrap.append(msgsEl);

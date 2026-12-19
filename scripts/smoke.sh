@@ -41,16 +41,14 @@ except Exception:
 PY
 }
 
-# --- Ask Gemini directly, to separate app faults from key or quota faults (the key is never printed)
+# --- Ask Gemini through Forge's proxy, the way the app does, to separate app faults from key or quota faults
 python3 - >> "$REPORT" 2>&1 <<'PY'
-import base64, json, re, urllib.request, urllib.error
-enc = re.search(r'DEFAULT_KEY_ENCODED = "([^"]+)"', open("android/app/src/main/java/com/forge/app/util/Gemini.kt").read()).group(1)
-key = base64.b64decode(enc).decode().strip()
+import json, urllib.request, urllib.error
 body = json.dumps({"contents": [{"role": "user", "parts": [{"text": "Reply with the single word ok"}]}]}).encode()
 for model in ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-lite-latest"]:
     req = urllib.request.Request(
-        "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
-        data=body, headers={"Content-Type": "application/json", "x-goog-api-key": key})
+        "https://idyllic-buttercream-e7f30a.netlify.app/api/gemini?model=%s" % model,
+        data=body, headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=12) as r:
             print("GEMINI   %s -> %s" % (model, r.status))
@@ -59,7 +57,7 @@ for model in ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-lite-latest"
             msg = json.loads(e.read().decode()).get("error", {}).get("message", "")
         except Exception:
             msg = ""
-        print("GEMINI   %s -> %s %s" % (model, e.code, msg[:220].replace(key, "<key>")))
+        print("GEMINI   %s -> %s %s" % (model, e.code, msg[:220]))
     except Exception as e:
         print("GEMINI   %s -> %s" % (model, type(e).__name__))
 PY
@@ -86,7 +84,27 @@ sleep 1; shot 00_splash
 sleep 11
 # The emulator's launcher sometimes shows "isn't responding" over the app; dismiss it
 for i in 1 2 3; do tap text "Wait" >/dev/null 2>&1 || break; sleep 2; done
+# First run: the onboarding (welcome, then sign-in). Look at both, then skip into the app.
+shot 00b_onboarding_welcome
+if has id btn_onboarding_next; then
+  note "PASS     onboarding shows on first launch"
+  tap id btn_onboarding_next; sleep 1; shot 00c_onboarding_second
+  if has id btn_onboarding_sign_in || has text "Let Forge reach you"; then note "PASS     onboarding's second step is there"; else note "FAIL     onboarding's second step missing"; fi
+  tap id btn_onboarding_skip; sleep 5
+else
+  note "FAIL     no onboarding on first launch"
+fi
 shot 01_today; alive "launch" launch
+# Settings from Today's gear: everything in one place
+if tap id btn_settings; then
+  sleep 2; shot 01b_settings
+  # Section headings are drawn in capitals, so look for a row title instead
+  if has text "Time tracker" || has text "Your devices"; then note "PASS     Settings opens from Today"; else note "FAIL     Settings didn't open"; fi
+  adb shell input swipe 540 1700 540 500 300; sleep 1; shot 01c_settings_more
+  adb shell input keyevent KEYCODE_BACK; sleep 2
+else
+  note "FAIL     no Settings button on Today"
+fi
 # Lock-screen plan card
 adb shell dumpsys notification --noredact > "$OUT/notifications_plan.txt" 2>/dev/null
 if grep -q "|$PKG|2200|" "$OUT/notifications_plan.txt"; then note "PASS     Today's plan card is posted"; else note "FAIL     Today's plan card missing"; fi

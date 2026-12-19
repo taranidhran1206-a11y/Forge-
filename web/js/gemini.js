@@ -1,17 +1,24 @@
 // One place for every Gemini call (coach, reflection insights, food, verdict, physique), like Gemini.kt.
-// The default key is the one the Forge website has always shipped with; a key saved in Coach overrides it.
+// By default calls go through Forge's own proxy (/api/gemini, a Netlify function that adds the key on the
+// server), so no key is in this code. A key saved in Coach is used directly with Google instead.
 import { prefs } from "./store.js";
 
-const DEFAULT_KEY_ENCODED = "QVEuQWI4Uk42SUlxcW9KcWd4SHNQUzdPUWVCSWxJS2JrdWpteVdFVHFlLXVnUXFYTVRqNWc=";
+const PROXY = "/api/gemini";
 const MODELS = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-lite-latest"];
 let lastWorking = null;
 
 export const savedKey = () => (prefs.get("gemini_key", "") || "").trim();
 export const saveKey = (k) => prefs.set("gemini_key", (k || "").trim());
-function activeKey() {
-  const k = savedKey();
-  if (k) return k;
-  try { return atob(DEFAULT_KEY_ENCODED).trim(); } catch { return ""; }
+/** Where a request for this model goes: Google with your own key, or Forge's proxy. */
+function target(model) {
+  const key = savedKey();
+  if (key) {
+    return {
+      url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    };
+  }
+  return { url: `${PROXY}?model=${encodeURIComponent(model)}`, headers: { "Content-Type": "application/json" } };
 }
 
 export class Failure extends Error {}
@@ -48,8 +55,6 @@ export function jsonOf(reply) {
 }
 
 async function post(body, firstTry, laterTry) {
-  const key = activeKey();
-  if (!key) throw new Failure("no API key is set");
   const order = [...(lastWorking ? [lastWorking] : []), ...MODELS.filter((m) => m !== lastWorking)];
   const errors = [];
   for (let i = 0; i < order.length; i++) {
@@ -57,9 +62,10 @@ async function post(body, firstTry, laterTry) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), (i === 0 ? firstTry : laterTry) * 1000);
     try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      const { url, headers } = target(model);
+      const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        headers,
         body: JSON.stringify(body),
         signal: ctrl.signal,
       });
@@ -72,7 +78,7 @@ async function post(body, firstTry, laterTry) {
         let msg = "";
         try { msg = JSON.parse(text).error.message || ""; } catch { /* not JSON */ }
         const e = `error ${res.status}` + (msg ? ": " + msg.slice(0, 140) : "");
-        if ([400, 401, 403].includes(res.status)) throw new Failure(e);
+        if ([400, 401, 403, 503].includes(res.status)) throw new Failure(e);
         errors.push(`${model} ${e}`);
       }
     } catch (e) {

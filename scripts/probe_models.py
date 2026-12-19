@@ -1,8 +1,11 @@
-"""List the Gemini models this key can use for generateContent. The key is never printed."""
-import base64, json, re, urllib.request
+"""List the Gemini models the key can use for generateContent. The key is never printed.
+It comes from the GEMINI_API_KEY environment variable (a GitHub Actions secret), never the code."""
+import json, os, urllib.request
 
-src = open("android/app/src/main/java/com/forge/app/util/Gemini.kt").read()
-key = base64.b64decode(re.search(r'DEFAULT_KEY_ENCODED = "([^"]+)"', src).group(1)).decode().strip()
+key = os.environ.get("GEMINI_API_KEY", "").strip()
+if not key:
+    print("PROBE skipped: GEMINI_API_KEY isn't set")
+    raise SystemExit(0)
 req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
                              headers={"x-goog-api-key": key})
 try:

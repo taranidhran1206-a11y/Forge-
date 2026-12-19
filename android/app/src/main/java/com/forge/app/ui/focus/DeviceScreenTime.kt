@@ -30,7 +30,11 @@ object DeviceScreenTime {
 
     fun days(c: Context): List<Day> {
         val me = CrossDevice.thisDevice(c)
-        val all = listOf(me to true) + CrossDevice.others(c).map { it to false }
+        val others = CrossDevice.others(c)
+        // Devices you've synced with before keep their tile on days they haven't sent anything yet
+        val quiet = CrossDevice.known(c).filter { k -> others.none { it.device == k.device } }
+            .map { k -> CrossDevice.DeviceDay(k.device, k.name, me.date, emptyMap(), emptyMap(), 0, 0, k.kind) }
+        val all = listOf(me to true) + (others + quiet).map { it to false }
         val colours = CrossDevice.colours(c)
         return all.map { (d, here) ->
             val byName = HashMap<String, Int>()
@@ -42,7 +46,10 @@ object DeviceScreenTime {
         }.sortedWith(compareBy<Day> { CrossDevice.rank(it.day.kind) }.thenBy { it.day.device })
     }
 
-    fun tiles(c: Context, days: List<Day>): LinearLayout {
+    /** The empty spot next to this device's tile while it's the only one: what to do to fill it. */
+    class AddTile(val title: String, val line: String, val warn: Boolean, val onClick: () -> Unit)
+
+    fun tiles(c: Context, days: List<Day>, add: AddTile? = null): LinearLayout {
         val row = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL }
         days.forEachIndexed { i, d ->
             val tile = LinearLayout(c).apply {
@@ -94,7 +101,39 @@ object DeviceScreenTime {
                 if (i > 0) marginStart = Kit.dp(c, 8)
             })
         }
+        if (add != null) row.addView(addTile(c, add), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+            marginStart = Kit.dp(c, 8)
+        })
         return row
+    }
+
+    private fun addTile(c: Context, add: AddTile) = LinearLayout(c).apply {
+        orientation = LinearLayout.VERTICAL
+        val pad = Kit.dp(c, 10)
+        setPadding(pad, Kit.dp(c, 10), pad, Kit.dp(c, 10))
+        background = GradientDrawable().apply {
+            cornerRadius = Kit.dpf(c, 12f)
+            setColor(0xFF0F0F0F.toInt())
+            setStroke(Kit.dp(c, 1), if (add.warn) Kit.AMBER else 0xFF3A3A3A.toInt(), Kit.dpf(c, 5f), Kit.dpf(c, 4f))
+        }
+        isClickable = true
+        isFocusable = true
+        contentDescription = "${add.title}. ${add.line}"
+        setOnClickListener { add.onClick() }
+        addView(TextView(c).apply {
+            text = "+  ${add.title}"
+            setTextColor(if (add.warn) Kit.AMBER else Kit.FG)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, c.resources.getDimension(R.dimen.t_small))
+            setTypeface(typeface, Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        addView(TextView(c).apply {
+            text = add.line
+            setTextColor(Kit.FG2)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, Kit.dp(c, 6), 0, 0)
+        })
     }
 
     private fun tileBackground(c: Context, colour: Int): LayerDrawable {

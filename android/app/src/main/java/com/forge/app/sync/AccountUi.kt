@@ -26,6 +26,32 @@ object AccountUi {
         render(fragment, card)
     }
 
+    /** The account sheet from Today's account button: the same card, full screen. */
+    fun openSheet(fragment: Fragment, onClose: () -> Unit) {
+        val c = fragment.requireContext()
+        var dialog: android.app.Dialog? = null
+        val (root, page) = Kit.sheet(c, "Account", "Sync across devices") { dialog?.dismiss() }
+        val card = Kit.card(c)
+        page.addView(card)
+        page.addView(Kit.sub(c, "Signed in, Forge keeps your plan, focus, screen time, workouts, meals and rank the same on your phone, tablet and the Forge website. Photos stay on the device that took them.", Kit.FG3))
+        render(fragment, card)
+        dialog = Kit.showFull(c, root).apply { setOnDismissListener { onClose() } }
+    }
+
+    /** The account card in any container (Settings uses it too). */
+    fun bindCard(fragment: Fragment, card: LinearLayout) = render(fragment, card)
+
+    /** Firebase's error codes in plain words, with what to do. */
+    fun explain(error: String): String = when {
+        error.contains("PERMISSION_DENIED", true) || error.contains("permission-denied", true) ->
+            "Firebase's security rules are blocking it. In the Firebase console: Firestore Database → Rules, let each signed-in person read and write users/{their id}, then Publish."
+        error.contains("UNAVAILABLE", true) || error.contains("network", true) || error.contains("timeout", true) ->
+            "no connection. It tries again on its own."
+        error.contains("UNAUTHENTICATED", true) -> "you're signed out of Google here. Sign in again."
+        error.contains("NOT_FOUND", true) -> "the Forge database doesn't exist yet. Create it in the Firebase console under Firestore Database."
+        else -> error
+    }
+
     private fun render(fragment: Fragment, card: LinearLayout, busy: String? = null) {
         if (!fragment.isAdded) return
         val c = fragment.requireContext()
@@ -65,7 +91,7 @@ object AccountUi {
         val last = SyncEngine.lastSync(c)
         val status = when {
             busy != null -> busy
-            SyncEngine.lastError(c) != null -> "Last sync didn't finish: ${SyncEngine.lastError(c)}"
+            SyncEngine.lastError(c) != null -> "Last sync didn't finish: ${explain(SyncEngine.lastError(c)!!)}"
             last == 0L -> "Not synced yet"
             else -> "Synced " + DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
         }
@@ -101,7 +127,7 @@ object AccountUi {
                 else -> "Synced: ${r.pushed} sent, ${r.pulled} received"
             }
         } catch (e: Exception) {
-            "Sync didn't finish: ${e.message ?: "unknown error"}"
+            "Sync didn't finish: ${explain(e.message ?: "unknown error")}"
         }
         if (!fragment.isAdded) return
         render(fragment, card)
