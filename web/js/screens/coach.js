@@ -33,7 +33,7 @@ export function render(main) {
   main.style.overflow = "hidden";
   wrap.append(h("div.coach-head",
     h("span.coach-logo", h("img", { src: "web/img/coach_hercules.png", alt: "" })),
-    h("div.grow", h("h1.title", "Hercules"), h("div.status", "hercules@forge · ", h("span.on", "● online"), " · reads your day")),
+    h("div.grow", h("h1.title", "Hercules"), h("div.status", "hercules@forge · ", h("span.on", { title: "online" }, "●", h("span.wide", " online")), h("span.wide", " · reads your day"))),
     termChip("[key]", () => prompt("Coach API key", { value: G.savedKey(), placeholder: "Paste your Gemini API key", message: "Leave empty to use Forge's own key." }, (k) => G.saveKey(k)), "Coach API key"),
     termChip("[clear]", () => confirm("Clear chat", "Delete all messages? This cannot be undone.", "Clear", () => messages().forEach((m) => S.remove("coach_messages", m.id))), "Clear chat")));
   msgsEl = h("div.msgs");

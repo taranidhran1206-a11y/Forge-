@@ -301,6 +301,7 @@ textarea.input { border-radius: 18px; resize: vertical; min-height: 96px; line-h
 .coach.term .coach-head .title { font-size: 20px; margin: 0; }
 .coach .status { font-family: var(--mono); font-size: 11px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .coach .status .on { color: #4CC38A; }
+@media (max-width: 480px) { .coach .status .wide { display: none; } }
 .term-chip { min-height: 40px; min-width: 48px; padding: 0 12px; border-radius: 8px; background: #111; border: 1px solid #2A2A2A; font-family: var(--mono); font-size: var(--t-small); color: var(--soft); white-space: nowrap; flex-shrink: 0; }
 .term-chip:hover { background: #171717; }
 .coach .session { max-width: 640px; margin: 0 auto; padding: 14px var(--page-pad) 12px; min-height: 100%; font-family: var(--mono); }
