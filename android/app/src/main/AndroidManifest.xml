@@ -26,6 +26,8 @@
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Today's plan widget: your next calendar event, read from this phone's calendars, only once you turn it on -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Lets the distraction watch see which app is in front, once the user allows Usage access -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
@@ -133,6 +135,28 @@
         </receiver>
 
         <receiver
+            android:name=".widget.FocusWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_focus_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.FuelWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_fuel_info" />
+        </receiver>
+
+        <receiver
             android:name=".ForgeStreakWidgetProvider"
             android:exported="true">
             <intent-filter>
@@ -178,6 +202,19 @@
 
         <receiver
             android:name=".alarm.AlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The daily reflection reminder, and booking it again after a reboot, an update or a clock change -->
+        <receiver
+            android:name=".ui.reflect.ReflectReminder$Receiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

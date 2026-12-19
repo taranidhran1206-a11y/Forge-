@@ -146,6 +146,8 @@ class FocusService : Service() {
             ACTION_STOP -> stopEarly()
             else -> if (!active) stopSelf()
         }
+        // A widget button pressed after the session already ended: show the widget as it really is
+        if (!active) saveWidget()
         return START_NOT_STICKY
     }
 
@@ -172,6 +174,15 @@ class FocusService : Service() {
         handler.removeCallbacks(tick)
         handler.postDelayed(tick, 1000L)
         publish()
+        saveWidget()
+    }
+
+    /** The home screen Focus widget redraws only on these changes; its countdown runs by itself. */
+    private fun saveWidget() {
+        try {
+            com.forge.app.widget.FocusWidget.save(this, active, running, endAtElapsed, remainingMs, totalSeconds, label)
+        } catch (_: Exception) {
+        }
     }
 
     private fun pauseSession() {
@@ -182,6 +193,7 @@ class FocusService : Service() {
         releaseWakeLock()
         updateSessionNotification()
         publish()
+        saveWidget()
     }
 
     private fun resumeSession() {
@@ -191,6 +203,7 @@ class FocusService : Service() {
         acquireWakeLock()
         updateSessionNotification()
         publish()
+        saveWidget()
     }
 
     private fun addFive() {
@@ -200,6 +213,7 @@ class FocusService : Service() {
         if (running) endAtElapsed += 300_000L
         updateSessionNotification()
         publish()
+        saveWidget()
     }
 
     private fun stopEarly() {
@@ -251,6 +265,7 @@ class FocusService : Service() {
     private fun finish() {
         active = false
         running = false
+        saveWidget()
         handler.removeCallbacks(tick)
         releaseWakeLock()
         notificationManager.cancel(NOTIF_NUDGE)

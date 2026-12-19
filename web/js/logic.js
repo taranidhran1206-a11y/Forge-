@@ -155,15 +155,47 @@ export function toggleLabor(labor) {
   return laborXpOn(labor.date) - before;
 }
 
-export function addLabor(name, description) {
+// ── When in the day a labor belongs (LaborTime.kt) ──
+export const PARTS = ["MORNING", "AFTERNOON", "EVENING", "ANYTIME"];
+export const partTitle = (p) => ({ MORNING: "Morning", AFTERNOON: "Afternoon", EVENING: "Evening" })[p] || "Anytime";
+export const partTime = (p) => ({ MORNING: "08:00", AFTERNOON: "13:00", EVENING: "19:00" })[p] || "";
+const PART_WORDS = [
+  ["MORNING", ["morning", "breakfast", "wake", "sunrise", "brief"]],
+  ["EVENING", ["evening", "night", "dinner", "sleep", "bed", "wind down", "reflect", "journal"]],
+  ["AFTERNOON", ["afternoon", "lunch"]],
+];
+/** The part of the day a labor's name gives away ("Morning prep"), or null. */
+export function partFromName(name) {
+  const n = String(name || "").toLowerCase();
+  for (const [part, words] of PART_WORDS) if (words.some((w) => n.includes(w))) return part;
+  return null;
+}
+export const partForHour = (hr) => (hr >= 4 && hr <= 11 ? "MORNING" : hr >= 12 && hr <= 16 ? "AFTERNOON" : "EVENING");
+export const partGuess = (name, hr = new Date().getHours()) => partFromName(name) || partForHour(hr);
+/** Before 2.5 every labor added was filed under Afternoon at 12:00; those whose name says otherwise move once. */
+export function misfiledPart(l) {
+  if (l.timeOfDay !== "AFTERNOON" || l.time !== "12:00") return null;
+  const p = partFromName(l.name);
+  return p && p !== "AFTERNOON" ? p : null;
+}
+export function refileOldLabors() {
+  if (S.prefs.get("labors_refiled_v25", false)) return;
+  const list = laborsOn(today()).filter((l) => !l._local);
+  if (!list.length) return;
+  list.forEach((l) => { const p = misfiledPart(l); if (p) S.update("labors", l.id, { timeOfDay: p, time: partTime(p) }); });
+  S.prefs.set("labors_refiled_v25", true);
+}
+
+export function addLabor(name, description, part = partGuess(name)) {
   const d = today();
   promoteDay(d);
-  S.insert("labors", { name, emoji: "", description, time: "12:00", timeOfDay: "AFTERNOON", xpReward: 10, date: d, sortOrder: laborsOn(d).length + 1 });
+  S.insert("labors", { name, emoji: "", description, time: partTime(part), timeOfDay: part, xpReward: 10, date: d, sortOrder: laborsOn(d).length + 1 });
   refreshDay(d);
 }
-export function editLabor(labor, name, description) {
+export function editLabor(labor, name, description, part = labor.timeOfDay) {
   promoteDay(labor.date);
-  S.update("labors", labor.id, { name, description });
+  const moved = part !== labor.timeOfDay;
+  S.update("labors", labor.id, { name, description, timeOfDay: part, time: moved ? partTime(part) : labor.time });
 }
 export function deleteLabor(labor) {
   promoteDay(labor.date);

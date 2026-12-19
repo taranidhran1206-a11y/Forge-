@@ -34,6 +34,37 @@ class TodayPlanWidget : AppWidgetProvider() {
             WidgetHelper.pushAll(context)
         }
 
+        /**
+         * How many labor lines fit in [heightDp] without the last one being cut in half: the header, bar and
+         * next line take about 96dp, and each line about 27dp at normal text size.
+         */
+        fun rowsFor(heightDp: Int, fontScale: Float = 1f): Int {
+            if (heightDp <= 0) return 3
+            val row = 17f * fontScale.coerceAtLeast(1f) + 10f
+            return ((heightDp - 96 * fontScale.coerceAtLeast(1f)) / row).toInt().coerceIn(1, MAX_ROWS)
+        }
+
+        /** Rows for one placed widget, from the size the launcher gave it (portrait or landscape, as the phone is now). */
+        private fun rowsFor(context: Context, manager: AppWidgetManager, id: Int): Int = try {
+            val o = manager.getAppWidgetOptions(id)
+            val landscape = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            val h = o.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            rowsFor(h, context.resources.configuration.fontScale)
+        } catch (_: Exception) {
+            3
+        }
+
+        /** Redraws each placed Today's plan widget with as many lines as its own size fits. */
+        fun updateAll(context: Context, manager: AppWidgetManager, ids: IntArray) {
+            ids.forEach { id ->
+                try {
+                    manager.updateAppWidget(id, TodayPlanWidget().buildViews(context, rowsFor(context, manager, id)))
+                } catch (_: Exception) {
+                    // Never let one bad update take the widget down
+                }
+            }
+        }
+
         fun readLabors(context: Context): List<WidgetLabor> {
             val prefs = context.getSharedPreferences("forge_widget_prefs", Context.MODE_PRIVATE)
             val stored: List<WidgetLabor> = try {
@@ -95,28 +126,20 @@ class TodayPlanWidget : AppWidgetProvider() {
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        try {
-            appWidgetManager.updateAppWidget(appWidgetIds, buildViews(context))
-        } catch (_: Exception) {
-            // Never let one bad update take the widget down
-        }
+        updateAll(context, appWidgetManager, appWidgetIds)
         WidgetSyncOnUpdate.refresh(this, context)
     }
 
-
-    private fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
-        manager.updateAppWidget(widgetId, buildViews(context))
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle?) {
+        // Resized: show more or fewer lines to fit
+        updateAll(context, appWidgetManager, intArrayOf(appWidgetId))
     }
 
-    /** Builds exactly what the launcher draws. Public so a device test can inflate it. */
-    fun buildViews(context: Context): RemoteViews {
+
+    /** Builds exactly what the launcher draws, with up to [rowsFit] labor lines. Public so a device test can inflate it. */
+    fun buildViews(context: Context, rowsFit: Int = 3): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_today_plan)
         val prefs = context.getSharedPreferences("forge_widget_prefs", Context.MODE_PRIVATE)
-
-        views.setTextViewText(
-            R.id.tv_widget_date,
-            SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date())
-        )
 
         val intent = Intent(context, SplashActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -133,49 +156,56 @@ class TodayPlanWidget : AppWidgetProvider() {
         val total = labors.size
         val done = labors.count { it.done }
         val allDone = total > 0 && done == total
+        val pct = if (total > 0) done * 100 / total else 0
 
-        views.setTextViewText(R.id.tv_widget_count, if (total > 0) "$done/$total" else "")
-        views.setProgressBar(R.id.pb_widget_progress, 100, if (total > 0) done * 100 / total else 0, false)
+        views.setTextViewText(R.id.tv_widget_count, if (total > 0) "$done/$total · $pct%" else "")
+        views.setProgressBar(R.id.pb_widget_progress, 100, pct, false)
         views.setViewVisibility(R.id.tv_widget_empty, if (total == 0) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.ll_widget_all_done, if (allDone) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.ll_widget_rows, if (total > 0 && !allDone) View.VISIBLE else View.GONE)
 
         if (allDone) {
             val streak = prefs.getInt("streak", 0)
-            views.setTextViewText(R.id.tv_widget_done_sub, "$done/$total labors · streak $streak")
+            views.setTextViewText(R.id.tv_widget_done_sub, "$done/$total labors · ${streak}d streak")
         }
 
         val rows = listOf(
-            intArrayOf(R.id.ll_labor_1, R.id.iv_check_1, R.id.tv_labor_name_1, R.id.tv_next_1),
-            intArrayOf(R.id.ll_labor_2, R.id.iv_check_2, R.id.tv_labor_name_2, R.id.tv_next_2),
-            intArrayOf(R.id.ll_labor_3, R.id.iv_check_3, R.id.tv_labor_name_3, R.id.tv_next_3),
-            intArrayOf(R.id.ll_labor_4, R.id.iv_check_4, R.id.tv_labor_name_4, R.id.tv_next_4),
-            intArrayOf(R.id.ll_labor_5, R.id.iv_check_5, R.id.tv_labor_name_5, R.id.tv_next_5),
-            intArrayOf(R.id.ll_labor_6, R.id.iv_check_6, R.id.tv_labor_name_6, R.id.tv_next_6)
+            intArrayOf(R.id.ll_labor_1, R.id.tv_check_1, R.id.tv_labor_name_1, R.id.tv_next_1),
+            intArrayOf(R.id.ll_labor_2, R.id.tv_check_2, R.id.tv_labor_name_2, R.id.tv_next_2),
+            intArrayOf(R.id.ll_labor_3, R.id.tv_check_3, R.id.tv_labor_name_3, R.id.tv_next_3),
+            intArrayOf(R.id.ll_labor_4, R.id.tv_check_4, R.id.tv_labor_name_4, R.id.tv_next_4),
+            intArrayOf(R.id.ll_labor_5, R.id.tv_check_5, R.id.tv_labor_name_5, R.id.tv_next_5),
+            intArrayOf(R.id.ll_labor_6, R.id.tv_check_6, R.id.tv_labor_name_6, R.id.tv_next_6)
         )
 
-        // Keep the plan in order, but slide the window so the next open labor is always visible
+        // Keep the plan in order, but slide the window so the next open labor is always near the top
+        val fit = rowsFit.coerceIn(1, MAX_ROWS)
         val firstOpen = labors.indexOfFirst { !it.done }
-        val start = if (total <= MAX_ROWS) 0 else (firstOpen - 1).coerceIn(0, total - MAX_ROWS)
+        val start = if (total <= fit) 0 else (firstOpen - 1).coerceIn(0, total - fit)
 
         rows.forEachIndexed { index, ids ->
-            val labor = labors.getOrNull(start + index)
+            val labor = if (index < fit) labors.getOrNull(start + index) else null
             if (labor == null) {
                 views.setViewVisibility(ids[0], View.GONE)
                 return@forEachIndexed
             }
+            val isNext = start + index == firstOpen
             views.setViewVisibility(ids[0], View.VISIBLE)
-            views.setImageViewResource(
-                ids[1],
-                if (labor.done) R.drawable.widget_check_done else R.drawable.widget_check_pending
-            )
+            // [x] done in green, [ ] up next in red, the rest in grey: the terminal look of the mockup
+            views.setTextViewText(ids[1], if (labor.done) "[x]" else "[ ]")
+            views.setTextColor(ids[1], when {
+                labor.done -> 0xFF4CAF50.toInt()
+                isNext -> 0xFFFF5252.toInt()
+                else -> 0xFFC4C4C4.toInt()
+            })
             views.setTextViewText(ids[2], labor.name)
-            views.setTextColor(ids[2], if (labor.done) 0xFF8A8A8A.toInt() else 0xFFF5F5F5.toInt())
+            views.setTextColor(ids[2], if (labor.done) 0xFF808080.toInt() else 0xFFF5F5F5.toInt())
             views.setInt(
                 ids[2], "setPaintFlags",
-                if (labor.done) Paint.ANTI_ALIAS_FLAG or Paint.STRIKE_THRU_TEXT_FLAG else Paint.ANTI_ALIAS_FLAG
+                if (labor.done) Paint.ANTI_ALIAS_FLAG or Paint.STRIKE_THRU_TEXT_FLAG
+                else Paint.ANTI_ALIAS_FLAG or (if (isNext) Paint.FAKE_BOLD_TEXT_FLAG else 0)
             )
-            views.setViewVisibility(ids[3], if (start + index == firstOpen) View.VISIBLE else View.GONE)
+            views.setViewVisibility(ids[3], if (isNext) View.VISIBLE else View.GONE)
 
             // Tapping a row ticks or unticks that labor without opening the app
             if (labor.id > 0L) {
@@ -194,6 +224,27 @@ class TodayPlanWidget : AppWidgetProvider() {
             }
         }
 
+        val nextShown = firstOpen >= 0 && firstOpen - start in 0 until fit
+        views.setTextViewText(R.id.tv_widget_next, nextLine(context, labors, firstOpen, nextShown))
         return views
+    }
+
+    /**
+     * "cal> Eye-Level shift · Mon 14:00" when the calendar is on and has something; otherwise how many labors are
+     * left, and the next one by name only when it isn't already in the lines above.
+     */
+    private fun nextLine(context: Context, labors: List<WidgetLabor>, firstOpen: Int, nextShown: Boolean): CharSequence {
+        val event = try { CalendarNext.next(context) } catch (_: Exception) { null }
+        val left = labors.count { !it.done }
+        val (prompt, color, text) = when {
+            event != null -> Triple("cal> ", 0xFF64B5F6.toInt(), "${event.title} · ${CalendarNext.whenText(context, event)}")
+            firstOpen >= 0 && nextShown -> Triple("left> ", 0xFFFF5252.toInt(), "$left to go")
+            firstOpen >= 0 -> Triple("next> ", 0xFFFF5252.toInt(), "${labors[firstOpen].name} · $left to go")
+            labors.isNotEmpty() -> Triple("done> ", 0xFF4CAF50.toInt(), "rest, or plan tomorrow")
+            else -> Triple("$ ", 0xFF9E9E9E.toInt(), "open Forge to plan the day")
+        }
+        val line = android.text.SpannableString(prompt + text)
+        line.setSpan(android.text.style.ForegroundColorSpan(color), 0, prompt.length, 0)
+        return line
     }
 }

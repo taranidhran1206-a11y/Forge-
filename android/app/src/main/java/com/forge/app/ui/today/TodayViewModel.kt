@@ -132,14 +132,14 @@ class TodayViewModel(private val repository: ForgeRepository) : ViewModel() {
         _rankUpEvent.value = null
     }
 
-    fun addLabor(name: String, description: String) {
+    fun addLabor(name: String, description: String, partOfDay: String) {
         viewModelScope.launch {
             val labor = Labor(
                 name = name,
                 emoji = "",
                 description = description,
-                time = "12:00",
-                timeOfDay = "AFTERNOON",
+                time = LaborTime.defaultTime(partOfDay),
+                timeOfDay = partOfDay,
                 xpReward = 10,
                 date = today,
                 sortOrder = (todayLabors.value?.size ?: 0) + 1
@@ -148,10 +148,42 @@ class TodayViewModel(private val repository: ForgeRepository) : ViewModel() {
         }
     }
 
-    fun editLabor(labor: Labor, newName: String, newDescription: String) {
+    fun editLabor(labor: Labor, newName: String, newDescription: String, partOfDay: String) {
         viewModelScope.launch {
-            val updated = labor.copy(name = newName, description = newDescription)
+            val moved = partOfDay != labor.timeOfDay
+            val updated = labor.copy(
+                name = newName,
+                description = newDescription,
+                timeOfDay = partOfDay,
+                time = if (moved) LaborTime.defaultTime(partOfDay) else labor.time
+            )
             repository.updateLabor(updated)
+        }
+    }
+
+    /**
+     * Once: labors added before 2.5 all sat under Afternoon; put the ones whose name says Morning or Evening
+     * where they belong. Today's list is the one carried into tomorrow, so fixing it fixes the rest.
+     */
+    private var refiling = false
+
+    fun refileOldLabors(prefs: android.content.SharedPreferences) {
+        if (refiling || prefs.getBoolean("labors_refiled_v25", false)) return
+        refiling = true
+        viewModelScope.launch {
+            try {
+                val labors = repository.getLaborsForDateSync(today)
+                // Not carried into today yet: try again next time Today opens
+                if (labors.isEmpty()) return@launch
+                labors.forEach { l ->
+                    val part = LaborTime.misfiled(l) ?: return@forEach
+                    repository.updateLabor(l.copy(timeOfDay = part, time = LaborTime.defaultTime(part)))
+                }
+                prefs.edit().putBoolean("labors_refiled_v25", true).apply()
+            } catch (_: Exception) {
+            } finally {
+                refiling = false
+            }
         }
     }
 

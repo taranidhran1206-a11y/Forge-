@@ -21,8 +21,10 @@ object Gemini {
 
     private const val PREFS = "forge_prefs"
     private const val PREF_KEY = "gemini_key"
+    /** The Forge website, which also hosts the proxies the app calls (netlify/functions). */
+    const val SITE = "https://idyllic-buttercream-e7f30a.netlify.app"
     /** Forge's Gemini proxy (netlify/functions/gemini.mjs): it adds the key on the server. */
-    private const val PROXY = "https://idyllic-buttercream-e7f30a.netlify.app/api/gemini"
+    private const val PROXY = SITE + "/api/gemini"
 
     // Same model as the web app first. At busy times it stalls or answers 503, so it
     // gets a short wait before falling through to Flash models that were answering

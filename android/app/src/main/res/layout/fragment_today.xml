@@ -41,11 +41,17 @@
                     android:layout_weight="1"
                     android:layout_marginStart="12dp"
                     android:orientation="vertical">
+                    <!-- A shell prompt over the date: the light terminal touch on Today -->
                     <TextView
-                        style="@style/Forge.Label"
+                        android:id="@+id/tv_prompt"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Today's plan" />
+                        android:fontFamily="monospace"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:text="forge:~/today $"
+                        android:textColor="#9E9E9E"
+                        android:textSize="@dimen/t_small" />
                     <TextView
                         android:id="@+id/tv_date"
                         style="@style/Forge.Title"
@@ -299,13 +305,14 @@
                     android:orientation="horizontal"
                     android:gravity="center_vertical">
                     <TextView
+                        android:id="@+id/tv_labors_title"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Labors"
-                        android:textColor="#F5F5F5"
-                        android:textSize="@dimen/t_row"
-                        android:textStyle="bold" />
+                        android:fontFamily="monospace"
+                        android:text="$ labors --today"
+                        android:textColor="#C4C4C4"
+                        android:textSize="@dimen/t_body" />
                     <TextView
                         android:id="@+id/tv_labor_count"
                         android:layout_width="wrap_content"
@@ -331,6 +338,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
+                    android:fontFamily="monospace"
                     android:text="" />
             </LinearLayout>
 
@@ -387,10 +395,12 @@
                         android:background="@drawable/bg_card"
                         android:padding="@dimen/card_pad">
                         <TextView
-                            style="@style/Forge.Label"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Shield wall"
+                            android:fontFamily="monospace"
+                            android:text="&gt; shield_wall"
+                            android:textColor="#9E9E9E"
+                            android:textSize="@dimen/t_small"
                             android:layout_marginBottom="6dp" />
                         <TextView
                             android:id="@+id/tv_shield_text"

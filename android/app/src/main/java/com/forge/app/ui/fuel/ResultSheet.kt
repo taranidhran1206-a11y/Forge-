@@ -120,7 +120,20 @@ object ResultSheet {
                 row.addView(Kit.twoColumn(c, it.name, "${it.kcal.roundToInt()} kcal", bold = true).apply { setPadding(0, 0, 0, 0) })
                 row.addView(Kit.sub(c, (if (it.grams > 0) "${Strength.plain(it.grams)} g · " else "") +
                     "P ${it.protein.roundToInt()} · C ${it.carbs.roundToInt()} · F ${it.fat.roundToInt()}"))
+                // Where the numbers come from: the nutrition database, a barcode, or Hercules' estimate
+                row.addView(Kit.mono(c, if (it.ref.isNotBlank()) it.ref else "estimate", if (it.ref.isNotBlank()) 0xFF4CC38A.toInt() else Kit.FG2).apply {
+                    textSize = 11f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(0, Kit.dp(c, 2), 0, 0)
+                })
                 list.addView(row)
+            }
+            if (scaled.any { it.ref.startsWith("USDA") }) {
+                list.addView(Kit.sub(c, "Items marked USDA use USDA FoodData Central's values for their grams.", Kit.FG2).apply {
+                    textSize = 12f
+                    setPadding(0, Kit.dp(c, 6), 0, Kit.dp(c, 2))
+                })
             }
             list.addView(Kit.quiet(c, "Add an item") {
                 est.items.add(FoodItem("Item", 0.0, 0.0, 0.0, 0.0, 0.0))
@@ -205,11 +218,14 @@ object ResultSheet {
                 item.name = name.text.toString().trim().ifEmpty { item.name }
                 val k = num(kcal, item.kcal); val pr = num(p, item.protein); val cb = num(carb, item.carbs); val ft = num(f, item.fat)
                 val onlyGramsChanged = g != oldGrams && k == item.kcal && pr == item.protein && cb == item.carbs && ft == item.fat
+                val numbersChanged = k != item.kcal || pr != item.protein || cb != item.carbs || ft != item.fat
                 if (onlyGramsChanged && oldGrams > 0) {
                     val s = g / oldGrams
                     item.kcal *= s; item.protein *= s; item.carbs *= s; item.fat *= s; item.fiber *= s
                 } else {
                     item.kcal = k; item.protein = pr; item.carbs = cb; item.fat = ft
+                    // Numbers typed in by hand are yours, not the database's
+                    if (numbersChanged) item.ref = ""
                 }
                 item.grams = g
                 done()

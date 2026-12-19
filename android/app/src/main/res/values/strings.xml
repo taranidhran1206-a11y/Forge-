@@ -15,6 +15,8 @@
     <string name="tab_coach">Coach</string>
 
     <!-- Widget descriptions -->
-    <string name="widget_rank_description">Shows your current Forge rank and XP</string>
-    <string name="widget_today_description">Shows today\'s labors and progress</string>
+    <string name="widget_rank_description">Your rank, XP to the next and your streak</string>
+    <string name="widget_focus_description">A focus session you can start, pause and stop from the home screen</string>
+    <string name="widget_fuel_description">Calories left today, with protein, carbs and fat</string>
+    <string name="widget_today_description">Today\'s labors to tick, and what\'s next</string>
 </resources>

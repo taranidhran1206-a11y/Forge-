@@ -2,9 +2,11 @@
 import * as S from "../store.js";
 import * as L from "../logic.js";
 import * as G from "../gemini.js";
-import { h, icon, sub, chip, prompt, confirm, clear } from "../ui.js";
+import * as Sync from "../sync.js";
+import { fuelToday, goals as fuelGoals } from "./fuel.js";
+import { h, icon, prompt, confirm, clear } from "../ui.js";
 
-export const tables = ["coach_messages"];
+export const tables = ["coach_messages", "meals", "workouts"];
 
 const SYSTEM = "You are Hercules, the performance coach inside the Forge discipline app. Be direct, short and practical. Use the user's real numbers from the context when they help. Keep replies under four sentences unless asked for more. Push the user, but never insult them.";
 let typing = false;
@@ -22,44 +24,68 @@ const messages = () => S.all("coach_messages").sort((a, b) => a.timestamp - b.ti
 let msgsEl = null;
 let chipsEl = null;
 
+// Coach, terminal style (CoachFragment.kt): Hercules' lines as hercules>, yours as you>, a $ prompt to ask.
+const termChip = (text, onClick, aria) => h("button.term-chip", { type: "button", onclick: onClick, "aria-label": aria || text }, text);
+
 export function render(main) {
-  const wrap = h("div.coach");
+  const wrap = h("div.coach.term");
   main.append(wrap);
   main.style.overflow = "hidden";
   wrap.append(h("div.coach-head",
-    h("img", { src: "web/img/coach_hercules.png", alt: "" }),
-    h("h1.title", "Coach"),
-    chip("API key", false, () => prompt("Coach API key", { value: G.savedKey(), placeholder: "Paste your Gemini API key", message: "Leave empty to use Forge's own key." }, (k) => G.saveKey(k))),
-    chip("Clear", false, () => confirm("Clear chat", "Delete all messages? This cannot be undone.", "Clear", () => messages().forEach((m) => S.remove("coach_messages", m.id))))));
+    h("span.coach-logo", h("img", { src: "web/img/coach_hercules.png", alt: "" })),
+    h("div.grow", h("h1.title", "Hercules"), h("div.status", "hercules@forge · ", h("span.on", { title: "online" }, "●", h("span.wide", " online")), h("span.wide", " · reads your day"))),
+    termChip("[key]", () => prompt("Coach API key", { value: G.savedKey(), placeholder: "Paste your Gemini API key", message: "Leave empty to use Forge's own key." }, (k) => G.saveKey(k)), "Coach API key"),
+    termChip("[clear]", () => confirm("Clear chat", "Delete all messages? This cannot be undone.", "Clear", () => messages().forEach((m) => S.remove("coach_messages", m.id))), "Clear chat")));
   msgsEl = h("div.msgs");
   wrap.append(msgsEl);
-  const field = h("input.input", { placeholder: "Ask hercules...", "aria-label": "Message Hercules", autocomplete: "off" });
+  const field = h("input.term-input", { placeholder: "ask hercules…", "aria-label": "Message Hercules", autocomplete: "off" });
   const send = () => { const t = field.value.trim(); if (!t) return; field.value = ""; ask(t); };
   field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); send(); } });
   chipsEl = h("div.chips");
   wrap.append(h("div.coach-bottom", chipsEl,
-    h("div.send-row", field, h("button.send", { type: "button", "aria-label": "Send", onclick: send }, icon("send")))));
+    h("label.term-row", h("span.dollar", { "aria-hidden": "true" }, "$"), field, h("button.send", { type: "button", "aria-label": "Send", onclick: send }, icon("send")))));
   update();
-  return () => { main.style.overflow = ""; msgsEl = null; };
+  const blink = setInterval(() => msgsEl?.querySelector(".cursor")?.classList.toggle("off"), 500);
+  return () => { clearInterval(blink); main.style.overflow = ""; msgsEl = null; };
+}
+
+const youPrompt = () => {
+  const first = (Sync.state().user?.name || "").trim().split(" ")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+  return `${first || "you"}>`;
+};
+const dayKey = (t) => L.iso(new Date(t));
+const stamp = (t) => { const d = new Date(t); return `${L.fmtShort(d).replace(",", "").toLowerCase()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+
+/** Gemini sometimes answers in Markdown; on a terminal that reads as plain text with "-" bullets. */
+export function plain(text) {
+  return String(text).replace(/\*\*|__/g, "").split("\n").map((line) => {
+    const t = line.trimStart();
+    if (t.startsWith("* ")) return line.slice(0, line.length - t.length) + "- " + t.slice(2);
+    if (t.startsWith("#")) return t.replace(/^#+\s*/, "");
+    return line;
+  }).join("\n").trim();
 }
 
 export function update() {
   if (!msgsEl) return;
   const list = messages();
-  const inner = h("div", { style: { maxWidth: "640px", margin: "0 auto", padding: "8px var(--page-pad) 12px", minHeight: "100%" } });
+  const inner = h("div.session");
   if (!list.length && !typing) {
     inner.append(h("div.coach-empty",
       h("img", { src: "web/img/coach_hercules.png", alt: "" }),
-      h("div.name", "Hercules"),
-      sub("Your performance coach."), sub("Tap a prompt below or ask anything.")));
+      ...["Ready when you are.", "I can see your labors, focus, training and food.", "Ask me anything, or pick a prompt below."]
+        .map((t) => h("div.line", h("span.him", "hercules> "), t))));
   }
-  list.forEach((m) => inner.append(m.isUser
-    ? h("div.bubble.me", m.text)
-    : h("div.bubble.him", h("div.label", "Hercules"), m.text)));
-  if (typing) inner.append(h("div.bubble.him.typing", h("div.label", "Hercules"), "Thinking…"));
+  list.forEach((m, i) => {
+    if (i === 0 || dayKey(list[i - 1].timestamp) !== dayKey(m.timestamp)) inner.append(h("div.divider", `── session ${stamp(m.timestamp)} ──`));
+    inner.append(m.isUser
+      ? h("div.msg.me", h("div.who", youPrompt()), h("div.text", m.text))
+      : h("div.msg.him", h("div.who", "hercules>"), h("div.text", plain(m.text))));
+  });
+  if (typing) inner.append(h("div.typing", "hercules is typing", h("span.cursor", "_")));
   clear(msgsEl).append(inner);
   msgsEl.scrollTop = msgsEl.scrollHeight;
-  clear(chipsEl).append(...suggestions().map((t) => chip(t, false, () => ask(t))));
+  clear(chipsEl).append(...suggestions().map((t) => termChip(`[${t.toLowerCase()}]`, () => ask(t), t)));
 }
 
 function context() {
@@ -76,7 +102,24 @@ function context() {
 - Labors still open: ${open}
 - Focus time today: ${L.focusMinutesOn(d)} minutes
 - Reflection done: ${!!stats?.reflectionDone || S.all("reflections").some((r) => r.date === d)}
+- Food today: ${foodLine()}
+- Training: ${gymLine()}
 - Current time: ${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
+
+function foodLine() {
+  try {
+    const f = fuelToday();
+    if (!f.goal) return "no calorie goal set";
+    const protein = S.where("meals", (m) => m.date === L.today()).reduce((t, m) => t + (m.protein || 0), 0);
+    return `${Math.round(f.eaten)} of ${f.goal} kcal eaten, ${Math.max(0, Math.round(fuelGoals().protein - protein))} g protein still to eat`;
+  } catch { return "unknown"; }
+}
+function gymLine() {
+  const active = S.first("workouts", (w) => w.endedAt == null);
+  if (active) return `a workout (${active.name}) is in progress`;
+  const last = S.where("workouts", (w) => w.endedAt != null).sort((a, b) => b.startedAt - a.startedAt)[0];
+  return last ? `last workout: ${last.name} on ${last.date}` : "no workouts logged yet";
 }
 
 async function ask(text) {

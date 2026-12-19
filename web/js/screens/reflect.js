@@ -1,4 +1,5 @@
-// Reflect: today's prompt, one entry a day for 15 XP, and Hercules' insight on it.
+// Reflect: a daily reflection. Today's prompt, one entry a day for 15 XP, and Hercules' insight on it.
+// The phone app reminds you at a time you choose (ReflectReminder.kt).
 import * as S from "../store.js";
 import * as L from "../logic.js";
 import * as G from "../gemini.js";
@@ -21,7 +22,8 @@ export function render(main) {
   const d = L.today();
   const prompt = todayPrompt();
   const mine = S.first("reflections", (r) => r.date === d);
-  page.append(label("Reflect"), h("h1.title", "Evening reflection"));
+  page.append(label("Reflect"), h("h1.title", "Daily reflection"));
+  page.append(h("div.sub", { style: { margin: "-6px 0 12px" } }, "Forge on your phone reminds you every day at the time you set in Reflect there."));
   page.append(h("div.card", label("Today's prompt"), h("div.row-text", prompt)));
 
   const field = h("textarea.input", { placeholder: "Write a few honest lines", rows: 4, "aria-label": "Your reflection", oninput: () => (draft = field.value) });

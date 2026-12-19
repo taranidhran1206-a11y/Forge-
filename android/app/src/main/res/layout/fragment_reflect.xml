@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -19,8 +20,62 @@
         style="@style/Forge.Title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Evening reflection"
-        android:layout_marginBottom="16dp" />
+        android:text="Daily reflection"
+        android:layout_marginBottom="12dp" />
+
+    <!-- The reminder: Forge nudges you at the same time every day until today's is written -->
+    <LinearLayout
+        android:id="@+id/row_reflect_reminder"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/tap_min"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_card"
+        android:paddingHorizontal="@dimen/card_pad"
+        android:paddingVertical="8dp"
+        android:layout_marginBottom="12dp"
+        android:clickable="true"
+        android:focusable="true">
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:src="@drawable/ic_alarm"
+            android:contentDescription="@null"
+            app:tint="#9E9E9E" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:orientation="vertical">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Reminder"
+                android:textColor="#F5F5F5"
+                android:textSize="@dimen/t_body"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/tv_reflect_reminder"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:text="21:30 every day"
+                android:textColor="#9E9E9E"
+                android:textSize="@dimen/t_small" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/btn_reflect_reminder"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:minWidth="56dp"
+            android:gravity="center"
+            android:paddingHorizontal="14dp"
+            android:text="On"
+            android:textSize="@dimen/t_small"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"

@@ -3,7 +3,11 @@ package com.forge.app
 import com.forge.app.alarm.AlarmStore
 import com.forge.app.alarm.RepCounter
 import com.forge.app.critique.Verdict
+import com.forge.app.data.model.Labor
+import com.forge.app.data.model.LaborTime
+import com.forge.app.fuel.FoodItem
 import com.forge.app.fuel.Fuel
+import com.forge.app.ui.progress.Achievements
 import com.forge.app.gym.Strength
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -98,5 +102,83 @@ class LogicTest {
         assertEquals(126, g.protein)
         val cut = Fuel.suggest(Fuel.Profile(male = false, age = 30, heightCm = 150, weightKg = 45.0, activity = 0, aim = -1))
         assertTrue(cut.kcal >= 1200)
+    }
+
+    @Test
+    fun laborTimeComesFromTheNameOrTheHour() {
+        assertEquals(LaborTime.MORNING, LaborTime.fromName("Morning prep"))
+        assertEquals(LaborTime.EVENING, LaborTime.fromName("Night walk"))
+        assertEquals(LaborTime.AFTERNOON, LaborTime.fromName("Lunch with Naeem"))
+        assertEquals(null, LaborTime.fromName("Gym"))
+        assertEquals(LaborTime.MORNING, LaborTime.guess("Gym", 7))
+        assertEquals(LaborTime.AFTERNOON, LaborTime.guess("Gym", 14))
+        assertEquals(LaborTime.EVENING, LaborTime.guess("Gym", 21))
+        assertEquals(LaborTime.MORNING, LaborTime.guess("Morning prep", 21))
+    }
+
+    @Test
+    fun onlyLaborsFiledByTheOldDialogAreMoved() {
+        // Added before 2.5: Afternoon at 12:00, whatever the name said
+        assertEquals(LaborTime.MORNING, LaborTime.misfiled(Labor(name = "Morning prep", time = "12:00", timeOfDay = "AFTERNOON", date = "d")))
+        assertEquals(null, LaborTime.misfiled(Labor(name = "Gym", time = "12:00", timeOfDay = "AFTERNOON", date = "d")))
+        // Chosen on purpose, or from the starter list: left alone
+        assertEquals(null, LaborTime.misfiled(Labor(name = "Morning prep", time = "13:00", timeOfDay = "AFTERNOON", date = "d")))
+        assertEquals(null, LaborTime.misfiled(Labor(name = "Evening run", time = "08:00", timeOfDay = "MORNING", date = "d")))
+    }
+
+    @Test
+    fun bestStreakIsTheLongestRunOfDays() {
+        assertEquals(0, Achievements.bestStreak(emptyList()))
+        assertEquals(1, Achievements.bestStreak(listOf("2026-12-01")))
+        assertEquals(3, Achievements.bestStreak(listOf("2026-12-03", "2026-12-01", "2026-12-02", "2026-12-05")))
+        // Across a month and a year end
+        assertEquals(4, Achievements.bestStreak(listOf("2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-04")))
+        assertEquals(2, Achievements.bestStreak(listOf("2026-02-28", "2026-03-01")))
+    }
+
+    @Test
+    fun questsAndBadgesFollowTheFacts() {
+        val f = Achievements.Facts(laborsDone = 2, laborsTotal = 4, laborXp = 40, reflectedToday = true, bestStreak = 7, totalXp = 2100)
+        val q = Achievements.quests(f)
+        assertEquals(4, q.size) // no protein quest without a Fuel goal
+        assertTrue(!q[0].done && q[0].reward == "+40 XP")
+        assertTrue(q[1].done)
+        assertEquals(5, Achievements.quests(f.copy(proteinGoal = 117, proteinEaten = 120)).size)
+        val b = Achievements.badges(f).associateBy { it.name }
+        assertTrue(b.getValue("Week warrior").unlocked)
+        assertTrue(!b.getValue("Unbroken").unlocked)
+        assertTrue(b.getValue("Golden").unlocked)
+    }
+
+    @Test
+    fun aUsdaMatchIsTakenOnlyWhenItsCaloriesAreBelievable() {
+        // Gemini: 150 g roti canai at 450 kcal (300 per 100 g)
+        val roti = FoodItem("Roti canai", 150.0, 450.0, 9.0, 55.0, 20.0)
+        assertTrue(Fuel.believable(roti, Fuel.Per100("Bread, paratha", 326.0, 6.4, 43.9, 14.7, 4.9)))
+        // A search that found something else entirely (a 40 kcal soup) is ignored
+        assertTrue(!Fuel.believable(roti, Fuel.Per100("Soup, vegetable", 40.0, 1.0, 6.0, 1.0, 1.0)))
+        // Water is 0 either way; no grams means nothing to scale
+        assertTrue(Fuel.believable(FoodItem("Water", 300.0, 0.0, 0.0, 0.0, 0.0), Fuel.Per100("Water, tap", 0.0, 0.0, 0.0, 0.0, 0.0)))
+        assertTrue(!Fuel.believable(FoodItem("Rice", 0.0, 200.0, 4.0, 44.0, 0.4), Fuel.Per100("Rice, white, cooked", 130.0, 2.7, 28.0, 0.3, 0.4)))
+    }
+
+    @Test
+    fun foodItemsKeepWhereTheirNumbersCameFrom() {
+        val item = FoodItem("Rice", 200.0, 260.0, 5.4, 56.0, 0.6, 0.8, ref = "USDA · Rice, white, cooked")
+        assertEquals("USDA · Rice, white, cooked", item.scaled(0.5).ref)
+        val back = FoodItem.fromJson(item.toJson())
+        assertEquals("USDA · Rice, white, cooked", back.ref)
+        assertTrue(!FoodItem("Rice", 1.0, 1.0, 0.0, 0.0, 0.0).toJson().has("ref"))
+    }
+
+    @Test
+    fun todayWidgetShowsOnlyWholeLines() {
+        // 4x2 on a phone is about 200dp: three lines, not three and a half
+        assertEquals(3, com.forge.app.widget.TodayPlanWidget.rowsFor(200))
+        assertEquals(1, com.forge.app.widget.TodayPlanWidget.rowsFor(110))
+        assertEquals(6, com.forge.app.widget.TodayPlanWidget.rowsFor(400))
+        assertEquals(3, com.forge.app.widget.TodayPlanWidget.rowsFor(0))
+        // Bigger text, fewer lines
+        assertEquals(2, com.forge.app.widget.TodayPlanWidget.rowsFor(200, 1.3f))
     }
 }

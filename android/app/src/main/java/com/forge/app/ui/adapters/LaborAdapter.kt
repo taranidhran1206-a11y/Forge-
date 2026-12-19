@@ -9,6 +9,7 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.forge.app.R
 import com.forge.app.data.model.Labor
+import com.forge.app.data.model.LaborTime
 import com.forge.app.databinding.ItemLaborBinding
 
 /**
@@ -29,7 +30,7 @@ class LaborAdapter(
     private var rows: List<Row> = emptyList()
 
     fun submitList(labors: List<Labor>) {
-        val order = listOf("MORNING", "AFTERNOON", "EVENING")
+        val order = listOf(LaborTime.MORNING, LaborTime.AFTERNOON, LaborTime.EVENING)
         val built = mutableListOf<Row>()
         val known = labors.filter { it.timeOfDay.uppercase() in order }
         val other = labors.filter { it.timeOfDay.uppercase() !in order }
@@ -65,7 +66,8 @@ class LaborAdapter(
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = rows[position]) {
-            is Row.Header -> (holder as HeaderHolder).view.text = row.title
+            // A shell comment, the one terminal touch on the list
+            is Row.Header -> (holder as HeaderHolder).view.text = "# ${row.title}"
             is Row.Item -> (holder as ItemHolder).bind(row)
         }
     }
@@ -78,8 +80,14 @@ class LaborAdapter(
         fun bind(row: Row.Item) {
             val labor = row.labor
             binding.tvLaborName.text = labor.name
-            val desc = labor.description.ifEmpty { "Complete this task" }
-            binding.tvLaborDesc.text = if (row.isNext) "Up next · $desc" else desc
+            val desc = labor.description.trim()
+            val line = when {
+                row.isNext && desc.isNotEmpty() -> "Up next · $desc"
+                row.isNext -> "Up next"
+                else -> desc
+            }
+            binding.tvLaborDesc.text = line
+            binding.tvLaborDesc.visibility = if (line.isEmpty()) View.GONE else View.VISIBLE
             binding.tvXpReward.text = "+${labor.xpReward}"
 
             if (labor.done) {

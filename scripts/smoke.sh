@@ -126,6 +126,28 @@ shot 02_labor_ticked; alive "tick labor" tick
 note "LABORS   count before='$before' after='$after'"
 [ "$before" != "$after" ] && note "PASS     ticking a labor changes the count" || note "FAIL     ticking a labor did not change the count"
 
+# --- Add a labor: its name says morning, so it should land under # MORNING
+for i in 1 2 3; do has id btn_add_labor && break; adb shell input swipe 500 1700 500 900 300; sleep 1; done
+if tap id btn_add_labor; then
+  adb shell input text "Morning%sstretch"; sleep 1
+  shot 02b_add_labor
+  if has id chip_part_morning; then note "PASS     Add labor asks for the part of the day"; else note "FAIL     no part-of-day choice in Add labor"; fi
+  { tap text "Add" || tap text "ADD"; } && sleep 2
+  adb shell input swipe 500 600 500 1800 300; sleep 1; shot 02c_labor_added
+  dump; python3 - "$OUT/ui.xml" >> "$REPORT" <<'PY'
+import sys, xml.etree.ElementTree as ET
+try:
+    texts = [n.get("text", "") for n in ET.parse(sys.argv[1]).getroot().iter("node")]
+    i = texts.index("Morning stretch")
+    heads = [t for t in texts[:i] if t.startswith("# ")]
+    print("PASS     new labor filed under " + heads[-1] if heads and heads[-1] == "# MORNING" else "FAIL     new labor filed under " + (heads[-1] if heads else "nothing"))
+except Exception as e:
+    print("INFO     couldn't read where the new labor went", e)
+PY
+else
+  note "FAIL     no Add labor button"
+fi
+
 # --- Focus session and nudge
 tap id nav_focus; shot 03_focus; alive "open Focus" focus
 tap id btn_focus_start; sleep 3; shot 04_focus_running; alive "start focus" focusstart
@@ -463,6 +485,9 @@ PY
 
 # --- Reflect
 tap id nav_reflect; shot 09_reflect; alive "open Reflect" reflect
+if has id row_reflect_reminder; then note "PASS     Reflect shows the daily reminder: $(text_of tv_reflect_reminder)"; else note "FAIL     no reminder on Reflect"; fi
+adb shell dumpsys alarm > "$OUT/alarms.txt" 2>/dev/null
+grep -q "com.forge.app.reflect.REMIND" "$OUT/alarms.txt" && note "PASS     the reflection reminder is booked" || note "INFO     the reflection reminder didn't show in dumpsys alarm"
 tap id et_reflection; adb shell input text "Stayed%son%stask%sbut%sstarted%slate"; sleep 1
 tap id btn_submit_reflection; sleep 60
 shot 10_reflect_saved; alive "save reflection" reflectsave
@@ -472,6 +497,13 @@ if has id tv_ref_ai_response; then note "PASS     the reflection has a coach ins
 # --- Rank, Plan
 tap id nav_progress; sleep 1; shot 11_rank; alive "open Rank" rank
 note "RANK     $(text_of tv_rank_title) · $(text_of tv_xp_current) XP · $(text_of tv_xp_next)"
+note "RANK     quests $(text_of tv_quests_count) · badges $(text_of tv_badges_count)"
+has text "Daily quests" || has text "DAILY QUESTS" && note "PASS     Rank shows the daily quests" || note "FAIL     no daily quests on Rank"
+adb shell input swipe 500 1700 500 700 400; sleep 1; shot 11b_rank_quests
+adb shell input swipe 500 1700 500 700 400; sleep 1; shot 11c_rank_road
+adb shell input swipe 500 1700 500 700 400; sleep 1; shot 11d_rank_badges
+adb shell input swipe 500 1700 500 700 400; sleep 1; shot 11e_rank_week
+tap id nav_progress; sleep 1
 for i in 1 2 3 4; do has text "Sign in with Google" && break; adb shell input swipe 500 1800 500 500 300; sleep 1; done
 shot 12_rank_sync
 has text "Sign in with Google" && note "PASS     the sync card offers Google sign-in" || note "FAIL     no sync card on Rank"
@@ -480,7 +512,10 @@ tap text "Sign in with Google" && { sleep 6; shot 12b_sign_in; alive "tap Google
 tap id nav_progress; sleep 2
 for i in 1 2 3 4 5 6; do has id btn_check_update && break; adb shell input swipe 500 1800 500 500 300; sleep 1; done
 shot 12c_rank_app
+# The Now Bar line sits just under Check for updates: nudge down to it, then back so the button is on screen
+for i in 1 2 3; do has text "Lock screen Now Bar" && break; adb shell input swipe 500 1500 500 1150 300; sleep 1; done
 if has text "Lock screen Now Bar"; then note "PASS     Rank explains how to get Forge into the Now Bar"; else note "FAIL     no Now Bar card"; fi
+for i in 1 2 3; do has id btn_check_update && break; adb shell input swipe 500 1150 500 1500 300; sleep 1; done
 tap id btn_check_update; sleep 6; shot 12d_update_checked; alive "check for updates" updatecheck
 st=$(text_of tv_update_status); if [ -n "$st" ]; then note "PASS     update check: $st"; else note "FAIL     no update status"; fi
 # A pretend newer Forge (the real release APK, numbered 99) taken up to Android's install prompt.
@@ -544,8 +579,13 @@ adb logcat -d -b crash > "$OUT/crash_all.txt"
 adb logcat -d '*:E' | grep -i -E "forge|AndroidRuntime" | tail -150 > "$OUT/errors.txt"
 
 # --- Device tests (widget inflation, widget tick, day carry-over)
-( cd android && ./gradlew connectedDebugAndroidTest --no-daemon -q > "../$OUT/device_tests.log" 2>&1 ) \
+( cd android && ./gradlew connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon -q > "../$OUT/device_tests.log" 2>&1 ) \
   && note "PASS     device tests" || note "FAIL     device tests (see device_tests.log)"
+# The widgets, drawn by the device test at their home screen sizes
+for w in widget_today widget_focus widget_fuel widget_rank; do
+  adb exec-out run-as $PKG cat files/widgets/$w.png > "$OUT/$w.png" 2>/dev/null
+  [ -s "$OUT/$w.png" ] && note "PASS     drew $w" || { rm -f "$OUT/$w.png"; note "FAIL     couldn't draw $w"; }
+done
 mkdir -p "$OUT/test-results" && cp -r android/app/build/outputs/androidTest-results/connected/* "$OUT/test-results/" 2>/dev/null
 
 echo "===== REPORT ====="; cat "$REPORT"

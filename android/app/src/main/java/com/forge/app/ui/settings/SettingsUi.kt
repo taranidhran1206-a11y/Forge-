@@ -140,8 +140,20 @@ object SettingsUi {
         body.addView(perms)
 
         // ── Fuel, alarm, coach ──
-        body.addView(Kit.label(c, "Fuel, alarm and coach"))
+        body.addView(Kit.label(c, "Reminders, Fuel and coach"))
         val more = Kit.card(c)
+        more.addView(line(c, "Reflection reminder", com.forge.app.ui.reflect.ReflectReminder.line(c),
+            Kit.chip(c, if (com.forge.app.ui.reflect.ReflectReminder.isOn(c)) "On" else "Off", com.forge.app.ui.reflect.ReflectReminder.isOn(c)) {
+                com.forge.app.ui.reflect.ReflectReminder.set(c, !com.forge.app.ui.reflect.ReflectReminder.isOn(c))
+                redraw()
+            }))
+        more.addView(line(c, "Reminder time", "Tap to change when it comes") {
+            val m = com.forge.app.ui.reflect.ReflectReminder.minuteOfDay(c)
+            android.app.TimePickerDialog(c, R.style.ForgeDialogTheme, { _, hour, minute ->
+                com.forge.app.ui.reflect.ReflectReminder.set(c, true, hour * 60 + minute)
+                redraw()
+            }, m / 60, m % 60, android.text.format.DateFormat.is24HourFormat(c)).show()
+        })
         more.addView(line(c, "Fuel goals", "Calories and protein for each day") {
             GoalSheet.open(c, scope = fragment.viewLifecycleOwner.lifecycleScope) { redraw() }
         })
@@ -153,6 +165,35 @@ object SettingsUi {
             editCoachKey(c, redraw)
         })
         body.addView(more)
+
+        // ── Widgets ──
+        body.addView(Kit.label(c, "Widgets"))
+        val widgets = Kit.card(c)
+        val calWanted = com.forge.app.widget.CalendarNext.wanted(c)
+        val calOn = com.forge.app.widget.CalendarNext.on(c)
+        widgets.addView(line(c, "Calendar on Today's plan",
+            when {
+                calOn -> "Shows your next event from this phone's calendars"
+                calWanted -> "Needs calendar access: tap On to allow it"
+                else -> "Off: the widget shows your next labor"
+            },
+            Kit.chip(c, if (calOn) "On" else "Off", calOn) {
+                if (calOn) {
+                    com.forge.app.widget.CalendarNext.setWanted(c, false)
+                } else {
+                    com.forge.app.widget.CalendarNext.setWanted(c, true)
+                    if (!com.forge.app.widget.CalendarNext.allowed(c)) {
+                        androidx.core.app.ActivityCompat.requestPermissions(
+                            fragment.requireActivity(), arrayOf(Manifest.permission.READ_CALENDAR), 7960
+                        )
+                    }
+                }
+                com.forge.app.util.WidgetHelper.pushAll(c)
+                redraw()
+            }))
+        widgets.addView(Kit.sub(c, "Add Forge's widgets from your home screen: Today's plan, Focus, Fuel, and Rank and streak.", Kit.FG2)
+            .apply { setPadding(0, Kit.dp(c, 6), 0, Kit.dp(c, 4)) })
+        body.addView(widgets)
 
         // ── This app ──
         val appLabel = Kit.label(c, "This app")

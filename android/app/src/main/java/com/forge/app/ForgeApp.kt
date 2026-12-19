@@ -40,6 +40,22 @@ class ForgeApp : Application() {
             }
         })
 
+        // Meals live in Fuel's own database: the Fuel widget follows it the same way
+        try {
+            com.forge.app.fuel.FuelDatabase.get(this).invalidationTracker.addObserver(object :
+                InvalidationTracker.Observer(arrayOf("meals")) {
+                override fun onInvalidated(tables: Set<String>) {
+                    scope.launch {
+                        try { WidgetHelper.refreshFuel(this@ForgeApp) } catch (_: Exception) {}
+                    }
+                }
+            })
+        } catch (_: Exception) {
+        }
+
+        // A new process has no focus session (FocusService doesn't restart itself): the widget says so
+        com.forge.app.widget.FocusWidget.saveIdle(this)
+
         scope.launch {
             try {
                 WidgetHelper.updateAllWidgets(this@ForgeApp, repository)

@@ -7,4 +7,6 @@
     android:layout_height="wrap_content"
     android:paddingTop="6dp"
     android:paddingBottom="8dp"
-    android:text="Morning" />
+    android:fontFamily="monospace"
+    android:letterSpacing="0.08"
+    android:text="# MORNING" />

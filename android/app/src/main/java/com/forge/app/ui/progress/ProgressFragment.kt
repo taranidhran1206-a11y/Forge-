@@ -2,30 +2,48 @@ package com.forge.app.ui.progress
 
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.Space
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import com.forge.app.R
 import com.forge.app.data.model.RankSystem
 import com.forge.app.databinding.FragmentProgressBinding
 import com.forge.app.ui.ForgeViewModelFactory
+import com.forge.app.ui.kit.Kit
+import com.forge.app.ui.kit.SegmentBar
+import kotlinx.coroutines.launch
 
+/**
+ * Rank, game style: the badge glowing in your rank's colour with a block XP bar, three stats, today's
+ * quests and the road through every rank; then badges, the week's XP as columns, where XP came from,
+ * and the account and app cards.
+ */
 class ProgressFragment : Fragment() {
 
     private var _binding: FragmentProgressBinding? = null
     private val binding get() = _binding!!
 
     private lateinit var viewModel: ProgressViewModel
+    private var bar: SegmentBar? = null
+    private var currentXp = 0
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -40,6 +58,9 @@ class ProgressFragment : Fragment() {
         val factory = ForgeViewModelFactory(requireActivity().application)
         viewModel = ViewModelProvider(this, factory)[ProgressViewModel::class.java]
         applyPanes()
+        bar = SegmentBar(requireContext()).also {
+            binding.flRankBar.addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
         observeViewModel()
         com.forge.app.sync.AccountUi.bind(this, binding.tvAccountLabel, binding.cardAccount)
         com.forge.app.update.AppCard.bind(this, binding.tvAppLabel, binding.cardApp)
@@ -71,42 +92,316 @@ class ProgressFragment : Fragment() {
     private fun colorOf(rank: RankSystem.Rank): Int =
         try { Color.parseColor(rank.colorHex) } catch (_: Exception) { Color.WHITE }
 
-    /** Current rank, the next three, then one line for the rest. Thresholds are the real ones. */
-    private fun renderLadder(current: RankSystem.Rank) {
-        val ranks = RankSystem.Rank.values()
-        val shown = ranks.filter { it.ordinal >= current.ordinal }.take(4)
-        val rest = ranks.filter { it.ordinal > (shown.lastOrNull()?.ordinal ?: current.ordinal) }
-        binding.llRankLadder.removeAllViews()
+    private fun withAlpha(color: Int, alpha: Int) = (color and 0x00FFFFFF) or (alpha shl 24)
 
-        shown.forEach { rank ->
-            val row = layoutInflater.inflate(R.layout.item_rank_row, binding.llRankLadder, false)
-            row.findViewById<ImageView>(R.id.iv_rank_dot).setBackgroundColor(colorOf(rank))
-            row.findViewById<TextView>(R.id.tv_rank_row_name).text = pretty(rank)
-            val right = row.findViewById<TextView>(R.id.tv_rank_row_right)
-            if (rank == current) {
-                row.setBackgroundColor(Color.parseColor("#1A1A1A"))
-                right.text = "YOU ARE HERE"
-                right.typeface = android.graphics.Typeface.DEFAULT_BOLD
-                right.letterSpacing = 0.08f
-                right.setTextColor(colorOf(rank))
-            } else {
-                right.text = String.format("%,d XP", rank.minXp)
-            }
-            binding.llRankLadder.addView(row)
+    // ── hero ──
+
+    private fun renderHero(xp: Int) {
+        val c = requireContext()
+        val rank = RankSystem.getRank(xp)
+        val color = colorOf(rank)
+        val next = RankSystem.getNextRank(rank)
+        val ranks = RankSystem.Rank.values().size
+
+        binding.tvXpCurrent.text = formatXp(xp)
+        binding.tvRankTitle.text = rank.title
+        binding.tvRankTitle.setTextColor(color)
+        binding.tvRankLevel.text = "Level ${rank.ordinal + 1} of $ranks"
+        binding.ivRankHex.setColorFilter(color)
+
+        // The card wears your rank's colour, and the badge glows in it
+        binding.cardRank.background = GradientDrawable().apply {
+            setColor(Kit.CARD)
+            cornerRadius = Kit.dpf(c, 22f)
+            setStroke(Kit.dp(c, 1), withAlpha(color, 0x66))
+        }
+        binding.vRankGlow.background = GradientDrawable().apply {
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            gradientRadius = resources.getDimension(R.dimen.badge_size) / 2f
+            colors = intArrayOf(withAlpha(color, 0x55), withAlpha(color, 0x00))
         }
 
-        if (rest.isNotEmpty()) {
-            val names = rest.map { pretty(it) }
-            val list = if (names.size == 1) names[0]
-            else names.dropLast(1).joinToString(", ") + " and " + names.last()
-            val footer = TextView(requireContext()).apply {
-                text = "Then $list at ${String.format("%,d", rest.last().minXp)} XP"
-                setTextColor(Color.parseColor("#9E9E9E"))
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.t_small))
-                val pad = resources.getDimensionPixelSize(R.dimen.card_pad)
-                setPadding(pad, pad * 3 / 4, pad, pad * 3 / 4)
+        val progress = RankSystem.getProgress(xp)
+        bar?.set(progress, color)
+        binding.tvRankPct.text = "${(progress * 100).toInt()}%"
+        binding.tvRankPct.setTextColor(color)
+        if (next != null) {
+            binding.tvRankXpLine.text = "${String.format("%,d", xp - rank.minXp)} / ${String.format("%,d", next.minXp - rank.minXp)} XP"
+            binding.tvXpNext.text = "${String.format("%,d", RankSystem.getXpToNext(xp))} XP to ${pretty(next)}"
+        } else {
+            binding.tvRankXpLine.text = "${String.format("%,d", xp)} XP"
+            binding.tvXpNext.text = "Top rank reached. Legend."
+        }
+        renderRoad(rank, xp)
+    }
+
+    // ── the road through every rank ──
+
+    private fun renderRoad(current: RankSystem.Rank, xp: Int) {
+        val c = requireContext()
+        val box = binding.llRankLadder
+        box.removeAllViews()
+        val ranks = RankSystem.Rank.values()
+        ranks.forEachIndexed { i, rank ->
+            val reached = rank.ordinal <= current.ordinal
+            val here = rank == current
+            val color = colorOf(rank)
+            val row = LinearLayout(c).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = Kit.dp(c, 52)
+                contentDescription = "${pretty(rank)}, " + when {
+                    here -> "your rank"
+                    reached -> "cleared"
+                    else -> "${String.format("%,d", rank.minXp)} XP"
+                }
             }
-            binding.llRankLadder.addView(footer)
+            // The road: a line through a gem for each rank, lit up to where you are
+            val lit = withAlpha(color, 0xAA)
+            val rail = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            rail.addView(View(c).apply {
+                setBackgroundColor(if (reached) lit else 0xFF262626.toInt())
+                visibility = if (i == 0) View.INVISIBLE else View.VISIBLE
+            }, LinearLayout.LayoutParams(Kit.dp(c, 2), 0, 1f))
+            rail.addView(ImageView(c).apply {
+                setImageResource(R.drawable.ic_rank_hex_small)
+                imageTintList = ColorStateList.valueOf(if (reached) color else 0xFF3A3A3A.toInt())
+                contentDescription = null
+            }, LinearLayout.LayoutParams(Kit.dp(c, if (here) 26 else 20), Kit.dp(c, if (here) 28 else 22)))
+            rail.addView(View(c).apply {
+                setBackgroundColor(if (rank.ordinal < current.ordinal) lit else 0xFF262626.toInt())
+                visibility = if (i == ranks.size - 1) View.INVISIBLE else View.VISIBLE
+            }, LinearLayout.LayoutParams(Kit.dp(c, 2), 0, 1f))
+            row.addView(rail, LinearLayout.LayoutParams(Kit.dp(c, 30), ViewGroup.LayoutParams.MATCH_PARENT))
+
+            val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(Kit.dp(c, 12), Kit.dp(c, 6), 0, Kit.dp(c, 6)) }
+            col.addView(TextView(c).apply {
+                text = pretty(rank)
+                setTextColor(if (reached) (if (here) color else Kit.FG) else 0xFF808080.toInt())
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.t_row))
+                setTypeface(typeface, Typeface.BOLD)
+            })
+            col.addView(TextView(c).apply {
+                text = when {
+                    here -> {
+                        val next = RankSystem.getNextRank(rank)
+                        if (next == null) "you are here · top rank" else "you are here · ${(RankSystem.getProgress(xp) * 100).toInt()}%"
+                    }
+                    reached -> "cleared"
+                    else -> "${String.format("%,d", (rank.minXp - xp).coerceAtLeast(0))} XP to go"
+                }
+                typeface = Typeface.MONOSPACE
+                setTextColor(when { here -> color; reached -> 0xFF4CC38A.toInt(); else -> 0xFF808080.toInt() })
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            })
+            row.addView(col, Kit.weight())
+            row.addView(TextView(c).apply {
+                text = String.format("%,d", rank.minXp)
+                typeface = Typeface.MONOSPACE
+                setTextColor(if (reached) Kit.FG2 else 0xFF808080.toInt())
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.t_small))
+            })
+            if (here) row.background = GradientDrawable().apply { setColor(withAlpha(color, 0x14)); cornerRadius = Kit.dpf(c, 12f) }
+            box.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    // ── quests and badges ──
+
+    private fun refreshGame() {
+        val c = context?.applicationContext ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val facts = try { Achievements.facts(c) } catch (_: Exception) { return@launch }
+            if (_binding == null) return@launch
+            renderQuests(Achievements.quests(facts))
+            renderBadges(Achievements.badges(facts))
+            binding.tvStreakBest.text = if (facts.bestStreak > 0) "best ${facts.bestStreak}d" else ""
+        }
+    }
+
+    private fun renderQuests(quests: List<Achievements.Quest>) {
+        val c = requireContext()
+        val box = binding.llQuests
+        box.removeAllViews()
+        binding.tvQuestsCount.text = "${quests.count { it.done }}/${quests.size} done"
+        quests.forEachIndexed { i, q ->
+            val row = LinearLayout(c).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = Kit.dp(c, 52)
+                contentDescription = "${q.title}, ${if (q.done) "done" else q.progress}, ${if (q.givesXp) "reward ${q.reward}" else "counts toward the ${q.reward} badge"}"
+            }
+            row.addView(ImageView(c).apply {
+                setImageResource(if (q.done) R.drawable.ic_check_done else R.drawable.ic_check_pending)
+                contentDescription = null
+            }, LinearLayout.LayoutParams(Kit.dp(c, 22), Kit.dp(c, 22)))
+            val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(Kit.dp(c, 12), 0, Kit.dp(c, 8), 0) }
+            col.addView(TextView(c).apply {
+                text = q.title
+                setTextColor(if (q.done) Kit.FG2 else Kit.FG)
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.t_body))
+                setTypeface(typeface, Typeface.BOLD)
+            })
+            col.addView(TextView(c).apply {
+                text = q.progress
+                typeface = Typeface.MONOSPACE
+                setTextColor(Kit.FG2)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            })
+            row.addView(col, Kit.weight())
+            row.addView(TextView(c).apply {
+                text = q.reward.uppercase()
+                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                val tint = if (q.givesXp) 0xFF4CAF50.toInt() else 0xFFFFB300.toInt()
+                setTextColor(if (q.done) Kit.FG2 else tint)
+                background = GradientDrawable().apply {
+                    setColor(if (q.done) 0xFF171717.toInt() else withAlpha(tint, 0x22))
+                    cornerRadius = Kit.dpf(c, 8f)
+                }
+                setPadding(Kit.dp(c, 8), Kit.dp(c, 4), Kit.dp(c, 8), Kit.dp(c, 4))
+            })
+            box.addView(row)
+            if (i < quests.size - 1) box.addView(View(c).apply { setBackgroundColor(Kit.LINE) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
+        }
+    }
+
+    private fun renderBadges(badges: List<Achievements.Badge>) {
+        val c = requireContext()
+        val box = binding.llBadges
+        box.removeAllViews()
+        binding.tvBadgesCount.text = "${badges.count { it.unlocked }}/${badges.size}"
+        val gap = Kit.dp(c, 8)
+        badges.chunked(3).forEach { three ->
+            val line = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+            three.forEachIndexed { i, b -> line.addView(badgeTile(b), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) marginStart = gap }) }
+            repeat(3 - three.size) { line.addView(Space(c), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = gap }) }
+            box.addView(line, Kit.lp(bottom = gap))
+        }
+    }
+
+    private fun badgeTile(b: Achievements.Badge): View {
+        val c = requireContext()
+        val gold = 0xFFFFD54F.toInt()
+        val tile = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(Kit.dp(c, 8), Kit.dp(c, 12), Kit.dp(c, 8), Kit.dp(c, 10))
+            background = GradientDrawable().apply {
+                setColor(if (b.unlocked) 0xFF15130C.toInt() else Kit.CARD)
+                cornerRadius = Kit.dpf(c, 16f)
+                setStroke(Kit.dp(c, 1), if (b.unlocked) withAlpha(gold, 0x66) else 0xFF1E1E1E.toInt())
+            }
+            contentDescription = "${b.name}: ${b.about}. " + if (b.unlocked) "Unlocked" else "${b.have} of ${b.need}"
+        }
+        val hex = FrameLayout(c)
+        hex.addView(ImageView(c).apply { setImageResource(R.drawable.ic_rank_hex_fill); contentDescription = null },
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        hex.addView(ImageView(c).apply {
+            setImageResource(R.drawable.ic_rank_hex)
+            imageTintList = ColorStateList.valueOf(if (b.unlocked) gold else 0xFF3A3A3A.toInt())
+            contentDescription = null
+        }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        hex.addView(TextView(c).apply {
+            text = b.mark
+            gravity = Gravity.CENTER
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(if (b.unlocked) gold else 0xFF808080.toInt())
+        }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        tile.addView(hex, LinearLayout.LayoutParams(Kit.dp(c, 44), Kit.dp(c, 48)))
+        tile.addView(TextView(c).apply {
+            text = b.name
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(if (b.unlocked) Kit.FG else Kit.FG2)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, Kit.dp(c, 8), 0, 0)
+        })
+        tile.addView(TextView(c).apply {
+            text = b.about
+            gravity = Gravity.CENTER
+            maxLines = 2
+            setTextColor(0xFF808080.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setPadding(0, Kit.dp(c, 2), 0, Kit.dp(c, 6))
+        })
+        // Push the bar or UNLOCKED to the bottom, so they line up across a row whatever the text above
+        tile.addView(Space(c), LinearLayout.LayoutParams(1, 0, 1f))
+        if (b.unlocked) {
+            tile.addView(TextView(c).apply {
+                text = "UNLOCKED"
+                gravity = Gravity.CENTER
+                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                setTextColor(gold)
+            })
+        } else {
+            tile.addView(Kit.bar(c, b.fraction, 0xFF808080.toInt(), 4), Kit.lp(h = Kit.dp(c, 4), top = Kit.dp(c, 2)))
+            tile.addView(TextView(c).apply {
+                text = "${minOf(b.have, b.need)}/${b.need}"
+                gravity = Gravity.CENTER
+                typeface = Typeface.MONOSPACE
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                setTextColor(Kit.FG2)
+                setPadding(0, Kit.dp(c, 4), 0, 0)
+            })
+        }
+        return tile
+    }
+
+    // ── the week as columns ──
+
+    private fun renderWeek(stats: List<com.forge.app.data.model.DailyStats>) {
+        val c = requireContext()
+        val box = binding.llWeeklyStats
+        box.removeAllViews()
+        binding.tvWeekXp.text = "+${formatXp(stats.sumOf { it.totalXp })}"
+        val max = (stats.maxOfOrNull { it.totalXp } ?: 0).coerceAtLeast(1)
+        val letters = listOf("S", "M", "T", "W", "T", "F", "S")
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        stats.forEachIndexed { i, stat ->
+            val letter = try {
+                val parsed = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(stat.date)
+                val cal = java.util.Calendar.getInstance()
+                if (parsed != null) cal.time = parsed
+                letters[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1]
+            } catch (_: Exception) { "" }
+            val isToday = stat.date == today
+            val col = LinearLayout(c).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                contentDescription = "$letter: ${stat.totalXp} XP"
+            }
+            col.addView(TextView(c).apply {
+                text = if (stat.totalXp > 0) "${stat.totalXp}" else ""
+                typeface = Typeface.MONOSPACE
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                setTextColor(Kit.FG2)
+                gravity = Gravity.CENTER
+            })
+            // Empty space above, the column below, in proportion to the best day
+            val inner = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            val v = stat.totalXp.coerceAtLeast(0)
+            inner.addView(Space(c), LinearLayout.LayoutParams(1, 0, (max - v).toFloat().coerceAtLeast(0.0001f)))
+            inner.addView(View(c).apply {
+                background = GradientDrawable().apply {
+                    setColor(if (isToday) Kit.RED else if (v > 0) 0xFF00C853.toInt() else Kit.TRACK)
+                    cornerRadius = Kit.dpf(c, 5f)
+                }
+            }, LinearLayout.LayoutParams(Kit.dp(c, 18), if (v > 0) 0 else Kit.dp(c, 4), if (v > 0) v.toFloat() else 0f))
+            col.addView(inner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Kit.dp(c, 4) })
+            col.addView(TextView(c).apply {
+                text = letter
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(if (isToday) Kit.FG else Kit.FG2)
+                setPadding(0, Kit.dp(c, 6), 0, 0)
+            })
+            box.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         }
     }
 
@@ -126,52 +421,21 @@ class ProgressFragment : Fragment() {
         parent.addView(TextView(requireContext()).apply {
             text = message
             setTextColor(Color.parseColor("#9E9E9E"))
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.t_small))
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.t_small))
             setPadding(0, 16, 0, 16)
         })
     }
 
     private fun observeViewModel() {
         viewModel.totalXp.observe(viewLifecycleOwner) { xp ->
-            binding.tvXpCurrent.text = formatXp(xp)
-
-            val rank = RankSystem.getRank(xp)
-            val color = colorOf(rank)
-            binding.tvRankTitle.text = rank.title
-            binding.tvRankTitle.setTextColor(color)
-            binding.tvRankLevel.text = "LEVEL ${rank.ordinal + 1}"
-            binding.ivRankHex.setColorFilter(color)
-
-            val pct = (RankSystem.getProgress(xp) * 100).toInt()
-            binding.pbRankXp.progress = pct
-            binding.tvRankPct.text = "$pct%"
-            binding.tvRankPct.setTextColor(color)
-            binding.pbRankXp.progressTintList = android.content.res.ColorStateList.valueOf(color)
-            val next = RankSystem.getNextRank(rank)
-            binding.tvXpNext.text =
-                if (next != null) "${String.format("%,d", RankSystem.getXpToNext(xp))} XP to ${pretty(next)}"
-                else "Top rank reached"
-            renderLadder(rank)
+            currentXp = xp
+            renderHero(xp)
+            refreshGame()
         }
 
-        viewModel.weeklyStats.observe(viewLifecycleOwner) { stats ->
-            binding.llWeeklyStats.removeAllViews()
-            binding.tvWeekXp.text = "+${formatXp(stats.sumOf { it.totalXp })}"
-            val dayNames = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
-            val maxXp = stats.maxOfOrNull { it.totalXp } ?: 0
-            stats.forEach { stat ->
-                // Rows are the last seven dates, so label each from its own date
-                val label = try {
-                    val parsed = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(stat.date)
-                    val cal = java.util.Calendar.getInstance()
-                    if (parsed != null) cal.time = parsed
-                    dayNames[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1]
-                } catch (_: Exception) {
-                    stat.date
-                }
-                barRow(binding.llWeeklyStats, label, "${stat.totalXp} XP", stat.totalXp, maxXp, R.drawable.bg_bar_green)
-            }
-        }
+        viewModel.weeklyStats.observe(viewLifecycleOwner) { stats -> renderWeek(stats) }
+
+        viewModel.streak.observe(viewLifecycleOwner) { streak -> binding.tvStreakNow.text = "$streak" }
 
         viewModel.xpBySource.observe(viewLifecycleOwner) { sources ->
             binding.llXpBreakdown.removeAllViews()
@@ -188,8 +452,11 @@ class ProgressFragment : Fragment() {
 
         viewModel.todayTimeByCategory.observe(viewLifecycleOwner) { categories ->
             binding.llTimeAllocation.removeAllViews()
+            // Only worth a card when something was tracked
+            val any = categories.isNotEmpty()
+            binding.tvTimeLabel.visibility = if (any) View.VISIBLE else View.GONE
+            binding.llTimeAllocation.visibility = if (any) View.VISIBLE else View.GONE
             val total = categories.sumOf { it.minutes }
-            if (categories.isEmpty()) emptyRow(binding.llTimeAllocation, "Nothing tracked yet today.")
             categories.forEach { cat ->
                 val text = if (cat.minutes >= 60) "${cat.minutes / 60}h ${cat.minutes % 60}m" else "${cat.minutes}m"
                 barRow(
@@ -261,10 +528,12 @@ class ProgressFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshStats()
+        if (_binding != null && currentXp >= 0) refreshGame()
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
+        bar = null
         _binding = null
     }
 }
