@@ -61,6 +61,9 @@ class MainActivity : AppCompatActivity() {
         val navView = binding.bottomNav as NavigationBarView
         navView.setupWithNavController(navController)
         navView.isItemActiveIndicatorEnabled = false
+        openTab(intent)
+        // The daily reflection reminder (booked again here for anyone updating from before 2.5)
+        com.forge.app.ui.reflect.ReflectReminder.schedule(this)
 
         // Carry yesterday's labors into today; seed defaults only on a truly empty first run
         val prefs = getSharedPreferences("forge_prefs", MODE_PRIVATE)
@@ -89,6 +92,38 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val r = com.forge.app.update.Updater.check(this@MainActivity, force = fromNotification) ?: return@launch
             if (!isFinishing) com.forge.app.update.Updater.prompt(this@MainActivity, lifecycleScope, r, always = fromNotification)
+        }
+    }
+
+    @Deprecated("Still how a permission asked from a dialog comes back")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        @Suppress("DEPRECATION")
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // Calendar access for the Today's plan widget: redraw it with your next event
+        if (requestCode == 7960) WidgetHelper.pushAll(this)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openTab(intent)
+    }
+
+    /** A notification or widget can ask for a tab: the reflection reminder opens Reflect, the widgets their screens. */
+    private fun openTab(intent: android.content.Intent?) {
+        val tab = intent?.getStringExtra(SplashActivity.EXTRA_TAB) ?: return
+        intent?.removeExtra(SplashActivity.EXTRA_TAB)
+        val nav = binding.bottomNav as NavigationBarView
+        nav.post {
+            when (tab) {
+                SplashActivity.TAB_REFLECT -> nav.selectedItemId = R.id.nav_reflect
+                SplashActivity.TAB_RANK -> nav.selectedItemId = R.id.nav_progress
+                SplashActivity.TAB_FOCUS -> nav.selectedItemId = R.id.nav_focus
+                SplashActivity.TAB_FUEL -> try {
+                    (supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment).navController.navigate(R.id.nav_fuel)
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 

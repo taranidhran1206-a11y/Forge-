@@ -33,6 +33,9 @@ class ProgressViewModel(private val repository: ForgeRepository) : ViewModel() {
         RankSystem.getNextRankName(xp)
     }
 
+    private val _streak = MutableLiveData(0)
+    val streak: LiveData<Int> = _streak
+
     private val _weeklyStats = MutableLiveData<List<DailyStats>>(emptyList())
     val weeklyStats: LiveData<List<DailyStats>> = _weeklyStats
 
@@ -92,5 +95,8 @@ class ProgressViewModel(private val repository: ForgeRepository) : ViewModel() {
 
     fun refreshStats() {
         loadWeeklyStats()
+        viewModelScope.launch {
+            try { _streak.value = repository.calculateStreak() } catch (_: Exception) {}
+        }
     }
 }

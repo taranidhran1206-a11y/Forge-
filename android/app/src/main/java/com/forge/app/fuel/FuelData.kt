@@ -77,17 +77,25 @@ abstract class FuelDatabase : RoomDatabase() {
     }
 }
 
-/** One food in a meal. */
-data class FoodItem(var name: String, var grams: Double, var kcal: Double, var protein: Double, var carbs: Double, var fat: Double, var fiber: Double = 0.0) {
-    fun scaled(f: Double) = FoodItem(name, grams * f, kcal * f, protein * f, carbs * f, fat * f, fiber * f)
+/**
+ * One food in a meal. [ref] says where its numbers come from ("USDA · Bread, paratha" or "Open Food Facts"),
+ * empty when they are Gemini's estimate. [lookup] is the search Gemini suggested; it isn't saved.
+ */
+data class FoodItem(
+    var name: String, var grams: Double, var kcal: Double, var protein: Double, var carbs: Double, var fat: Double,
+    var fiber: Double = 0.0, var ref: String = "", var lookup: String = ""
+) {
+    fun scaled(f: Double) = FoodItem(name, grams * f, kcal * f, protein * f, carbs * f, fat * f, fiber * f, ref, lookup)
 
     fun toJson(): JSONObject = JSONObject().put("name", name).put("grams", r1(grams)).put("kcal", r1(kcal))
         .put("protein", r1(protein)).put("carbs", r1(carbs)).put("fat", r1(fat)).put("fiber", r1(fiber))
+        .apply { if (ref.isNotBlank()) put("ref", ref) }
 
     companion object {
         fun fromJson(o: JSONObject) = FoodItem(
             o.optString("name", "Food"), o.optDouble("grams", 0.0).nz(), o.optDouble("kcal", 0.0).nz(),
-            o.optDouble("protein", 0.0).nz(), o.optDouble("carbs", 0.0).nz(), o.optDouble("fat", 0.0).nz(), o.optDouble("fiber", 0.0).nz()
+            o.optDouble("protein", 0.0).nz(), o.optDouble("carbs", 0.0).nz(), o.optDouble("fat", 0.0).nz(), o.optDouble("fiber", 0.0).nz(),
+            o.optString("ref", "").trim()
         )
         fun list(json: String): MutableList<FoodItem> = try {
             val a = JSONArray(json)

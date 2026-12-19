@@ -12,6 +12,15 @@ import androidx.appcompat.app.AppCompatActivity
 @SuppressLint("CustomSplashScreen")
 class SplashActivity : AppCompatActivity() {
 
+    companion object {
+        /** Which tab to open on, from a notification (the reflection reminder). */
+        const val EXTRA_TAB = "open_tab"
+        const val TAB_REFLECT = "reflect"
+        const val TAB_RANK = "rank"
+        const val TAB_FOCUS = "focus"
+        const val TAB_FUEL = "fuel"
+    }
+
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,7 +42,9 @@ class SplashActivity : AppCompatActivity() {
         handler.removeCallbacksAndMessages(null)
         // First run (and once for anyone who updated from before onboarding existed): the welcome and sign-in
         if (OnboardingActivity.needed(this)) startActivity(Intent(this, OnboardingActivity::class.java))
-        else startActivity(Intent(this, MainActivity::class.java).putExtra("forge_update", intent?.getBooleanExtra("forge_update", false) == true))
+        else startActivity(Intent(this, MainActivity::class.java)
+            .putExtra("forge_update", intent?.getBooleanExtra("forge_update", false) == true)
+            .putExtra(EXTRA_TAB, intent?.getStringExtra(EXTRA_TAB)))
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         finish()
     }

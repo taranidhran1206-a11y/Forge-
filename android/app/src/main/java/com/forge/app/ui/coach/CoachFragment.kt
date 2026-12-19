@@ -38,11 +38,54 @@ class CoachFragment : Fragment() {
         viewModel = ViewModelProvider(this, factory)[CoachViewModel::class.java]
 
         setupRecycler()
+        setupHeader()
         setupInput()
         setupChips()
         setupClearChat()
         setupKeyButton()
         observeViewModel()
+    }
+
+    /** "hercules@forge · ● online · reads your day", and Hercules' hello while the session is empty. */
+    private fun setupHeader() {
+        val status = android.text.SpannableStringBuilder("hercules@forge · ")
+        val dotStart = status.length
+        status.append("● online")
+        status.setSpan(android.text.style.ForegroundColorSpan(0xFF4CC38A.toInt()), dotStart, status.length, 0)
+        status.append(" · reads your day")
+        binding.tvCoachStatus.text = status
+
+        val hello = android.text.SpannableStringBuilder()
+        fun say(line: String) {
+            val start = hello.length
+            hello.append("hercules> ")
+            hello.setSpan(android.text.style.ForegroundColorSpan(0xFFFF5252.toInt()), start, hello.length, 0)
+            hello.append(line).append("\n")
+        }
+        say("Ready when you are.")
+        say("I can see your labors, focus, training and food.")
+        say("Ask me anything, or pick a prompt below.")
+        binding.tvEmptyLines.text = hello.trimEnd()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Your lines carry your first name once you're signed in
+        val c = context ?: return
+        val first = if (com.forge.app.sync.Account.configured) com.forge.app.sync.Account.user(c)?.name
+            ?.trim()?.split(" ")?.firstOrNull()?.lowercase()?.filter { it.isLetterOrDigit() }?.takeIf { it.isNotEmpty() } else null
+        messageAdapter.userPrompt = "${first ?: "you"}>"
+    }
+
+    /** The cursor at the end of "hercules is typing_" blinks while he thinks. */
+    private val blink = object : Runnable {
+        var on = true
+        override fun run() {
+            val b = _binding ?: return
+            on = !on
+            b.tvTypingIndicator.text = if (on) "hercules is typing_" else "hercules is typing "
+            b.tvTypingIndicator.postDelayed(this, 500)
+        }
     }
 
     private fun setupRecycler() {
@@ -81,8 +124,9 @@ class CoachFragment : Fragment() {
             binding.llChips.removeAllViews()
             chips.forEach { chipText ->
                 val chip = layoutInflater.inflate(R.layout.item_chip, binding.llChips, false) as TextView
-                chip.text = chipText
-                                chip.setOnClickListener {
+                chip.text = "[${chipText.lowercase()}]"
+                chip.contentDescription = chipText
+                chip.setOnClickListener {
                     viewModel.sendMessage(chipText)
                 }
                 binding.llChips.addView(chip)
@@ -149,10 +193,13 @@ class CoachFragment : Fragment() {
 
         viewModel.isTyping.observe(viewLifecycleOwner) { typing ->
             binding.tvTypingIndicator.visibility = if (typing) View.VISIBLE else View.GONE
+            binding.tvTypingIndicator.removeCallbacks(blink)
+            if (typing) binding.tvTypingIndicator.post(blink)
         }
     }
 
     override fun onDestroyView() {
+        _binding?.tvTypingIndicator?.removeCallbacks(blink)
         super.onDestroyView()
         _binding = null
     }

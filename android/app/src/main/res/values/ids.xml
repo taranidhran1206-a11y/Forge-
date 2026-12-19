@@ -73,4 +73,9 @@
     <item name="btn_onboarding_skip" type="id" />
     <item name="btn_onboarding_next" type="id" />
     <item name="btn_onboarding_sign_in" type="id" />
+    <!-- Add or edit labor: the part of the day -->
+    <item name="chip_part_morning" type="id" />
+    <item name="chip_part_afternoon" type="id" />
+    <item name="chip_part_evening" type="id" />
+    <item name="chip_part_anytime" type="id" />
 </resources>

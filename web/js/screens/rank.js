@@ -1,10 +1,13 @@
-// Rank: the ladder, XP, this week, where XP came from, and the sync card.
+// Rank, game style (ProgressFragment.kt): badge and block XP bar, stats, daily quests, the rank road, badges,
+// the week as columns, where XP came from, and the sync card.
 import * as S from "../store.js";
 import * as L from "../logic.js";
 import * as Sync from "../sync.js";
+import * as A from "../achievements.js";
+import { hasProfile, goals as fuelGoals } from "./fuel.js";
 import { h, icon, label, sub, card, bar, accent, secondary, quiet, dialog, input, toast, fmtInt, sheet } from "../ui.js";
 
-export const tables = ["labors", "xp_events", "daily_stats", "time_tracks", "reflections"];
+export const tables = ["labors", "xp_events", "daily_stats", "time_tracks", "reflections", "workouts", "meals"];
 
 const fmtXp = (xp) => (xp >= 1e6 ? (xp / 1e6).toFixed(1) + "M" : xp >= 1e5 ? (xp / 1e3).toFixed(1) + "k" : fmtInt(xp));
 const SOURCE = { labor: "Labors", focus: "Focus sessions", time_track: "Time tracking", reflection: "Reflections" };
@@ -12,59 +15,81 @@ const CATEGORY = { general: "Tracked time", deep_work: "Deep work", social_media
 const nice = (s, map) => map[s] || (s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()));
 
 export function render(main) {
-  const page = h("div.page.wide");
+  const page = h("div.page.wide.rank-page");
   main.append(page);
   const xp = L.totalXp();
   const rank = L.rankOf(xp);
   const next = L.nextRank(rank);
-  const pct = Math.floor(L.rankProgress(xp) * 100);
+  const progress = L.rankProgress(xp);
+  const pct = Math.floor(progress * 100);
+  const facts = factsNow(xp);
   const left = h("div");
   const right = h("div");
   page.append(h("div.panes", left, right));
 
-  left.append(h("div.label.center", "Rank ladder"));
-  const badge = h("div.badge", { style: { color: rank.color } }, icon("rank_hex"), h("img", { src: "web/img/forge_axe.png", alt: "" }));
-  left.append(badge, h("div.label.center", { style: { margin: "0" } }, `Level ${rank.level}`),
-    h("div.rank-name", { style: { color: rank.color } }, rank.title));
+  // Hero: the badge glowing in your rank's colour, the rank, a block XP bar
+  const hero = h("div.card.rank-hero", { style: { "--rank": rank.color } },
+    h("div.badge", { style: { color: rank.color } }, h("span.glow"), icon("rank_hex"), h("img", { src: "web/img/forge_axe.png", alt: "" })),
+    h("div.label.center", { style: { margin: "0" } }, `Level ${rank.level} of ${L.RANKS.length}`),
+    h("div.rank-name", { style: { color: rank.color } }, rank.title),
+    h("div.blocks", { role: "img", "aria-label": `${pct} percent to the next rank` },
+      Array.from({ length: 10 }, (_, i) => h("i", h("b", { style: { width: Math.max(0, Math.min(1, progress * 10 - i)) * 100 + "%", background: rank.color } })))),
+    h("div.hrow.xp-line", h("span.grow.mono", next ? `${fmtInt(xp - rank.minXp)} / ${fmtInt(next.minXp - rank.minXp)} XP` : `${fmtInt(xp)} XP`),
+      h("span.mono", { style: { color: rank.color, fontWeight: 700 } }, `${pct}%`)),
+    h("div.to-next", next ? `${fmtInt(next.minXp - xp)} XP to ${L.pretty(next)}` : "Top rank reached. Legend."));
+  left.append(hero);
 
-  // Current XP and this week (the last seven days)
+  // Total XP, this week, streak
   let week = 0;
   for (let i = 0; i < 7; i++) week += L.xpOn(L.addDays(L.today(), -i));
-  left.append(h("div.two", { style: { marginBottom: "12px" } },
-    card({ style: { margin: 0 } }, label("Current XP"), h("div.num", fmtXp(xp))),
-    card({ style: { margin: 0 } }, label("This week"), h("div.num", { style: { color: "#00E676" } }, `+${fmtXp(week)}`))));
+  left.append(h("div.stat3",
+    card(label("Total XP"), h("div.num", fmtXp(xp))),
+    card(label("This week"), h("div.num", { style: { color: "#00E676" } }, `+${fmtXp(week)}`)),
+    card(label("Streak"), h("div.num.streak-num", icon("flame"), String(L.streak())), facts.bestStreak ? h("div.mono.tiny", `best ${facts.bestStreak}d`) : null)));
 
-  left.append(card(
-    h("div.hrow", h("div.grow.row-text", next ? `${fmtInt(next.minXp - xp)} XP to ${L.pretty(next)}` : "Top rank reached"),
-      h("span.mono", { style: { color: rank.color } }, `${pct}%`)),
-    h("div", { style: { marginTop: "12px" } }, bar(pct / 100, rank.color))));
+  // Today's quests
+  const qs = A.quests(facts);
+  left.append(h("div.hrow.section", label("Daily quests", { margin: 0 }), h("span.mono.count-green", `${qs.filter((q) => q.done).length}/${qs.length} done`)));
+  left.append(h("div.card.quests", qs.map((q) => h("div.quest", { class: q.done ? "done" : "" },
+    icon(q.done ? "check_done" : "check_pending", "qcheck"),
+    h("div.grow", h("div.qt", q.title), h("div.mono.tiny", q.progress)),
+    h("span.reward", { class: q.xp ? "xp" : "badge" }, q.reward.toUpperCase())))));
 
-  // Ladder: this rank, the next three, then one line for the rest
-  const shown = L.RANKS.filter((r) => r.i >= rank.i).slice(0, 4);
-  const rest = L.RANKS.filter((r) => r.i > shown[shown.length - 1].i);
-  const ladder = h("div.card.ladder", shown.map((r) =>
-    h("div.r", { class: r === rank ? "here" : "" }, h("span.gem", { style: { background: r.color } }), h("span.n", L.pretty(r)),
-      h("span.x", { style: r === rank ? { color: r.color } : null }, r === rank ? "YOU ARE HERE" : `${fmtInt(r.minXp)} XP`))));
-  if (rest.length) {
-    const names = rest.map(L.pretty);
-    const list = names.length === 1 ? names[0] : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
-    ladder.append(h("div.sub", { style: { padding: "12px var(--card-pad)" } }, `Then ${list} at ${fmtInt(rest[rest.length - 1].minXp)} XP`));
-  }
-  left.append(ladder);
+  // The road through all ten ranks
+  left.append(label("Rank road"));
+  left.append(h("div.card.road", L.RANKS.map((r, i) => {
+    const reached = r.i <= rank.i, here = r === rank;
+    return h("div.step", { class: (reached ? "reached " : "") + (here ? "here" : ""), style: { "--c": r.color } },
+      h("span.rail", h("i.up", { hidden: i === 0 }), h("span.gem", icon("rank_hex")), h("i.down", { class: r.i < rank.i ? "lit" : "", hidden: i === L.RANKS.length - 1 })),
+      h("div.grow", h("div.n", L.pretty(r)),
+        h("div.mono.tiny.st", here ? (next ? `you are here · ${pct}%` : "you are here · top rank") : reached ? "cleared" : `${fmtInt(Math.max(0, r.minXp - xp))} XP to go`)),
+      h("span.mono.x", fmtInt(r.minXp)));
+  })));
 
-  // XP breakdown
-  const sources = L.xpBySource();
-  const total = sources.reduce((s, x) => s + x.total, 0);
-  right.append(label("XP breakdown"));
-  right.append(card(sources.length ? sources.map((s) => barRow(nice(s.source, SOURCE), `${s.total} XP`, s.total / Math.max(1, total), "#E53935"))
-    : sub("No XP yet. Complete a labor to start.")));
+  // Badges
+  const bs = A.badges(facts);
+  right.append(h("div.hrow.section", label("Badges", { margin: 0 }), h("span.mono.count-gold", `${bs.filter((b) => b.unlocked).length}/${bs.length}`)));
+  right.append(h("div.badges", bs.map((b) => h("div.bdg", { class: b.unlocked ? "on" : "", title: b.about, "aria-label": `${b.name}: ${b.about}. ${b.unlocked ? "Unlocked" : `${Math.min(b.have, b.need)} of ${b.need}`}` },
+    h("span.hex", icon("rank_hex"), h("b", b.mark)),
+    h("div.bn", b.name), h("div.ba", b.about),
+    b.unlocked ? h("div.mono.unlocked", "UNLOCKED") : h("div", bar(b.fraction, "#808080", 4), h("div.mono.tiny", `${Math.min(b.have, b.need)}/${b.need}`))))));
 
-  // Last seven days
+  // Last seven days, as columns
   right.append(label("Last 7 days"));
   const days = [];
   for (let i = 6; i >= 0; i--) { const d = L.addDays(L.today(), -i); days.push([d, L.xpOn(d)]); }
   const max = Math.max(1, ...days.map(([, v]) => v));
-  right.append(card(days.map(([d, v]) => barRow(L.parseIso(d).toLocaleDateString("en-US", { weekday: "short" }), `${v} XP`, v / max, "#00E676"))));
+  right.append(h("div.card.cols", days.map(([d, v]) => h("div.col", { "aria-label": `${L.parseIso(d).toLocaleDateString("en-US", { weekday: "long" })}: ${v} XP` },
+    h("span.v", v ? String(v) : ""),
+    h("span.track", h("i", { class: d === L.today() ? "today" : v ? "" : "zero", style: { height: v ? Math.max(4, (v / max) * 100) + "%" : "4px" } })),
+    h("span.d", L.parseIso(d).toLocaleDateString("en-US", { weekday: "narrow" }))))));
+
+  // XP breakdown
+  const sources = L.xpBySource();
+  const total = sources.reduce((t, x) => t + x.total, 0);
+  right.append(label("XP breakdown"));
+  right.append(card(sources.length ? sources.map((x) => barRow(nice(x.source, SOURCE), `${x.total} XP`, x.total / Math.max(1, total), "#E53935"))
+    : sub("No XP yet. Complete a labor to start.")));
 
   // Time tracked today (from the phone's time tracker)
   const tracks = S.all("time_tracks").filter((t) => t.date === L.today());
@@ -72,8 +97,8 @@ export function render(main) {
     const byCat = new Map();
     tracks.forEach((t) => byCat.set(t.category, (byCat.get(t.category) || 0) + (t.durationMinutes || 0)));
     const sum = [...byCat.values()].reduce((a, b) => a + b, 0);
-    right.append(label("Time today"));
-    right.append(card([...byCat.entries()].map(([c, m]) => barRow(nice(c, CATEGORY), m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`, m / Math.max(1, sum), "#FF5252"))));
+    right.append(label("Time tracked today"));
+    right.append(card([...byCat.entries()].map(([cat, m]) => barRow(nice(cat, CATEGORY), m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`, m / Math.max(1, sum), "#FF5252"))));
   }
 
   right.append(label("Sync with your phone"));
@@ -88,6 +113,33 @@ export function render(main) {
     h("div.sub", { style: { marginTop: "8px" } }, "Install it from your browser menu (Install app or Add to Home screen) to open it like an app."),
     oldDataButton()));
   return stop;
+}
+
+/** What the quests and badges are worked out from (Achievements.facts). */
+function factsNow(xp) {
+  const d = L.today();
+  const labors = L.laborsOn(d);
+  const stats = S.all("daily_stats");
+  const workouts = S.where("workouts", (w) => w.endedAt != null);
+  const meals = S.all("meals");
+  const g = hasProfile() ? fuelGoals() : null;
+  return {
+    laborsDone: labors.filter((l) => l.done).length,
+    laborsTotal: labors.length,
+    laborXp: Math.min(L.DAILY_LABOR_XP_CAP, labors.reduce((t, l) => t + (l.xpReward || 0), 0)),
+    reflectedToday: S.all("reflections").some((r) => r.date === d),
+    focusedToday: L.focusMinutesOn(d) > 0,
+    trainedToday: S.all("workouts").some((w) => w.date === d),
+    proteinEaten: Math.round(meals.filter((m) => m.date === d).reduce((t, m) => t + (m.protein || 0), 0)),
+    proteinGoal: g ? g.protein : 0,
+    everDidALabor: stats.some((x) => x.laborsCompleted > 0) || S.all("labors").some((l) => l.done),
+    bestStreak: A.bestStreak(stats.filter((x) => x.laborsCompleted > 0).map((x) => x.date)),
+    focusMinutes: stats.reduce((t, x) => t + (x.focusMinutes || 0), 0),
+    workouts: workouts.length,
+    fuelDays: new Set(meals.filter((m) => m.kcal > 0).map((m) => m.date)).size,
+    reflections: S.all("reflections").length,
+    totalXp: xp,
+  };
 }
 
 function barRow(name, value, fraction, color) {

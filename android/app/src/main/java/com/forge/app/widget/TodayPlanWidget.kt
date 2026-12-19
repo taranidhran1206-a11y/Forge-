@@ -104,19 +104,10 @@ class TodayPlanWidget : AppWidgetProvider() {
     }
 
 
-    private fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
-        manager.updateAppWidget(widgetId, buildViews(context))
-    }
-
     /** Builds exactly what the launcher draws. Public so a device test can inflate it. */
     fun buildViews(context: Context): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_today_plan)
         val prefs = context.getSharedPreferences("forge_widget_prefs", Context.MODE_PRIVATE)
-
-        views.setTextViewText(
-            R.id.tv_widget_date,
-            SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date())
-        )
 
         val intent = Intent(context, SplashActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -133,28 +124,29 @@ class TodayPlanWidget : AppWidgetProvider() {
         val total = labors.size
         val done = labors.count { it.done }
         val allDone = total > 0 && done == total
+        val pct = if (total > 0) done * 100 / total else 0
 
-        views.setTextViewText(R.id.tv_widget_count, if (total > 0) "$done/$total" else "")
-        views.setProgressBar(R.id.pb_widget_progress, 100, if (total > 0) done * 100 / total else 0, false)
+        views.setTextViewText(R.id.tv_widget_count, if (total > 0) "$done/$total · $pct%" else "")
+        views.setProgressBar(R.id.pb_widget_progress, 100, pct, false)
         views.setViewVisibility(R.id.tv_widget_empty, if (total == 0) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.ll_widget_all_done, if (allDone) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.ll_widget_rows, if (total > 0 && !allDone) View.VISIBLE else View.GONE)
 
         if (allDone) {
             val streak = prefs.getInt("streak", 0)
-            views.setTextViewText(R.id.tv_widget_done_sub, "$done/$total labors · streak $streak")
+            views.setTextViewText(R.id.tv_widget_done_sub, "$done/$total labors · ${streak}d streak")
         }
 
         val rows = listOf(
-            intArrayOf(R.id.ll_labor_1, R.id.iv_check_1, R.id.tv_labor_name_1, R.id.tv_next_1),
-            intArrayOf(R.id.ll_labor_2, R.id.iv_check_2, R.id.tv_labor_name_2, R.id.tv_next_2),
-            intArrayOf(R.id.ll_labor_3, R.id.iv_check_3, R.id.tv_labor_name_3, R.id.tv_next_3),
-            intArrayOf(R.id.ll_labor_4, R.id.iv_check_4, R.id.tv_labor_name_4, R.id.tv_next_4),
-            intArrayOf(R.id.ll_labor_5, R.id.iv_check_5, R.id.tv_labor_name_5, R.id.tv_next_5),
-            intArrayOf(R.id.ll_labor_6, R.id.iv_check_6, R.id.tv_labor_name_6, R.id.tv_next_6)
+            intArrayOf(R.id.ll_labor_1, R.id.tv_check_1, R.id.tv_labor_name_1, R.id.tv_next_1),
+            intArrayOf(R.id.ll_labor_2, R.id.tv_check_2, R.id.tv_labor_name_2, R.id.tv_next_2),
+            intArrayOf(R.id.ll_labor_3, R.id.tv_check_3, R.id.tv_labor_name_3, R.id.tv_next_3),
+            intArrayOf(R.id.ll_labor_4, R.id.tv_check_4, R.id.tv_labor_name_4, R.id.tv_next_4),
+            intArrayOf(R.id.ll_labor_5, R.id.tv_check_5, R.id.tv_labor_name_5, R.id.tv_next_5),
+            intArrayOf(R.id.ll_labor_6, R.id.tv_check_6, R.id.tv_labor_name_6, R.id.tv_next_6)
         )
 
-        // Keep the plan in order, but slide the window so the next open labor is always visible
+        // Keep the plan in order, but slide the window so the next open labor is always near the top
         val firstOpen = labors.indexOfFirst { !it.done }
         val start = if (total <= MAX_ROWS) 0 else (firstOpen - 1).coerceIn(0, total - MAX_ROWS)
 
@@ -164,18 +156,23 @@ class TodayPlanWidget : AppWidgetProvider() {
                 views.setViewVisibility(ids[0], View.GONE)
                 return@forEachIndexed
             }
+            val isNext = start + index == firstOpen
             views.setViewVisibility(ids[0], View.VISIBLE)
-            views.setImageViewResource(
-                ids[1],
-                if (labor.done) R.drawable.widget_check_done else R.drawable.widget_check_pending
-            )
+            // [x] done in green, [ ] up next in red, the rest in grey: the terminal look of the mockup
+            views.setTextViewText(ids[1], if (labor.done) "[x]" else "[ ]")
+            views.setTextColor(ids[1], when {
+                labor.done -> 0xFF4CAF50.toInt()
+                isNext -> 0xFFFF5252.toInt()
+                else -> 0xFFC4C4C4.toInt()
+            })
             views.setTextViewText(ids[2], labor.name)
-            views.setTextColor(ids[2], if (labor.done) 0xFF8A8A8A.toInt() else 0xFFF5F5F5.toInt())
+            views.setTextColor(ids[2], if (labor.done) 0xFF808080.toInt() else 0xFFF5F5F5.toInt())
             views.setInt(
                 ids[2], "setPaintFlags",
-                if (labor.done) Paint.ANTI_ALIAS_FLAG or Paint.STRIKE_THRU_TEXT_FLAG else Paint.ANTI_ALIAS_FLAG
+                if (labor.done) Paint.ANTI_ALIAS_FLAG or Paint.STRIKE_THRU_TEXT_FLAG
+                else Paint.ANTI_ALIAS_FLAG or (if (isNext) Paint.FAKE_BOLD_TEXT_FLAG else 0)
             )
-            views.setViewVisibility(ids[3], if (start + index == firstOpen) View.VISIBLE else View.GONE)
+            views.setViewVisibility(ids[3], if (isNext) View.VISIBLE else View.GONE)
 
             // Tapping a row ticks or unticks that labor without opening the app
             if (labor.id > 0L) {
@@ -194,6 +191,21 @@ class TodayPlanWidget : AppWidgetProvider() {
             }
         }
 
+        views.setTextViewText(R.id.tv_widget_next, nextLine(context, labors, firstOpen))
         return views
+    }
+
+    /** "cal> Eye-Level shift · Mon 14:00" when the calendar is on and has something, else "next> gym". */
+    private fun nextLine(context: Context, labors: List<WidgetLabor>, firstOpen: Int): CharSequence {
+        val event = try { CalendarNext.next(context) } catch (_: Exception) { null }
+        val (prompt, color, text) = when {
+            event != null -> Triple("cal> ", 0xFF64B5F6.toInt(), "${event.title} · ${CalendarNext.whenText(context, event)}")
+            firstOpen >= 0 -> Triple("next> ", 0xFFFF5252.toInt(), labors[firstOpen].name)
+            labors.isNotEmpty() -> Triple("done> ", 0xFF4CAF50.toInt(), "rest, or plan tomorrow")
+            else -> Triple("$ ", 0xFF9E9E9E.toInt(), "open Forge to plan the day")
+        }
+        val line = android.text.SpannableString(prompt + text)
+        line.setSpan(android.text.style.ForegroundColorSpan(color), 0, prompt.length, 0)
+        return line
     }
 }

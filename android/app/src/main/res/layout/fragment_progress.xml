@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Rank, game style: your badge and XP bar, three stats, today's quests and the road through all ten
+    ranks on the left; badges, the week's XP, where XP came from, the account and the app on the right.
+    The quests, badges, road and week chart are drawn in code (ProgressFragment, Achievements).
+-->
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -35,35 +40,37 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
-                    <TextView
-                        style="@style/Forge.Label"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:text="Rank ladder"
-                        android:layout_marginBottom="12dp" />
-
+                    <!-- Hero: the badge glowing in your rank's colour, the rank, the XP bar -->
                     <LinearLayout
                         android:id="@+id/card_rank"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
                         android:gravity="center_horizontal"
-                        android:layout_marginBottom="14dp">
+                        android:paddingHorizontal="@dimen/card_pad"
+                        android:paddingTop="20dp"
+                        android:paddingBottom="18dp"
+                        android:layout_marginBottom="12dp">
 
                         <FrameLayout
                             android:layout_width="@dimen/badge_size"
                             android:layout_height="@dimen/badge_size"
-                            android:layout_marginBottom="8dp">
+                            android:layout_marginBottom="6dp">
+                            <View
+                                android:id="@+id/v_rank_glow"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent" />
                             <ImageView
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
+                                android:padding="10dp"
                                 android:src="@drawable/ic_rank_hex_fill"
                                 android:contentDescription="@null" />
                             <ImageView
                                 android:id="@+id/iv_rank_hex"
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
+                                android:padding="10dp"
                                 android:src="@drawable/ic_rank_hex"
                                 android:contentDescription="@null" />
                             <ImageView
@@ -80,7 +87,7 @@
                             style="@style/Forge.Label"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Level 1" />
+                            android:text="Level 1 of 10" />
 
                         <TextView
                             android:id="@+id/tv_rank_title"
@@ -90,107 +97,200 @@
                             android:textColor="#78909C"
                             android:textSize="@dimen/t_rank"
                             android:textStyle="bold"
-                            android:letterSpacing="0.04" />
+                            android:letterSpacing="0.06" />
+
+                        <FrameLayout
+                            android:id="@+id/fl_rank_bar"
+                            android:layout_width="match_parent"
+                            android:layout_height="14dp"
+                            android:layout_marginTop="16dp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal">
+                            <TextView
+                                android:id="@+id/tv_rank_xp_line"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:fontFamily="monospace"
+                                android:text="0 / 300 XP"
+                                android:textColor="#C4C4C4"
+                                android:textSize="@dimen/t_small" />
+                            <TextView
+                                android:id="@+id/tv_rank_pct"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:text="0%"
+                                android:textColor="#78909C"
+                                android:textSize="@dimen/t_small"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tv_xp_next"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:gravity="center"
+                            android:text=""
+                            android:textColor="#F5F5F5"
+                            android:textSize="@dimen/t_body"
+                            android:textStyle="bold" />
                     </LinearLayout>
 
+                    <!-- Total XP, this week, streak -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
                         android:baselineAligned="false"
-                        android:layout_marginBottom="10dp">
+                        android:layout_marginBottom="18dp">
                         <LinearLayout
                             android:layout_width="0dp"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
                             android:layout_weight="1"
-                            android:layout_marginEnd="5dp"
                             android:orientation="vertical"
                             android:background="@drawable/bg_card"
-                            android:padding="@dimen/card_pad">
+                            android:padding="14dp"
+                            android:layout_marginEnd="8dp">
                             <TextView
                                 style="@style/Forge.Label"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Current XP" />
+                                android:text="Total XP"
+                                android:layout_marginBottom="4dp" />
                             <TextView
                                 android:id="@+id/tv_xp_current"
-                                style="@style/Forge.Num"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="0" />
+                                android:fontFamily="monospace"
+                                android:text="0"
+                                android:textColor="#F5F5F5"
+                                android:textSize="@dimen/t_stat"
+                                android:textStyle="bold" />
                         </LinearLayout>
                         <LinearLayout
                             android:layout_width="0dp"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
                             android:layout_weight="1"
-                            android:layout_marginStart="5dp"
                             android:orientation="vertical"
                             android:background="@drawable/bg_card"
-                            android:padding="@dimen/card_pad">
+                            android:padding="14dp"
+                            android:layout_marginEnd="8dp">
                             <TextView
                                 style="@style/Forge.Label"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="This week" />
+                                android:text="This week"
+                                android:layout_marginBottom="4dp" />
                             <TextView
                                 android:id="@+id/tv_week_xp"
-                                style="@style/Forge.Num"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:textColor="#4CAF50"
-                                android:text="+0" />
+                                android:fontFamily="monospace"
+                                android:text="+0"
+                                android:textColor="#00E676"
+                                android:textSize="@dimen/t_stat"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:background="@drawable/bg_card"
+                            android:padding="14dp">
+                            <TextView
+                                style="@style/Forge.Label"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Streak"
+                                android:layout_marginBottom="4dp" />
+                            <LinearLayout
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal"
+                                android:gravity="center_vertical">
+                                <ImageView
+                                    android:layout_width="18dp"
+                                    android:layout_height="18dp"
+                                    android:layout_marginEnd="4dp"
+                                    android:src="@drawable/ic_flame"
+                                    android:contentDescription="@null" />
+                                <TextView
+                                    android:id="@+id/tv_streak_now"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="monospace"
+                                    android:text="0"
+                                    android:textColor="#FFB300"
+                                    android:textSize="@dimen/t_stat"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+                            <TextView
+                                android:id="@+id/tv_streak_best"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:text=""
+                                android:textColor="#9E9E9E"
+                                android:textSize="11sp" />
                         </LinearLayout>
                     </LinearLayout>
 
+                    <!-- Today's quests -->
                     <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:layout_marginBottom="8dp">
+                        <TextView
+                            style="@style/Forge.Label"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginBottom="0dp"
+                            android:text="Daily quests" />
+                        <TextView
+                            android:id="@+id/tv_quests_count"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
+                            android:text=""
+                            android:textColor="#4CAF50"
+                            android:textSize="@dimen/t_small"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/ll_quests"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
                         android:background="@drawable/bg_card"
-                        android:padding="@dimen/card_pad"
-                        android:layout_marginBottom="10dp">
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical">
-                            <TextView
-                                android:id="@+id/tv_xp_next"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="200 XP to Bronze"
-                                android:textColor="#F5F5F5"
-                                android:textSize="@dimen/t_row"
-                                android:textStyle="bold" />
-                            <TextView
-                                android:id="@+id/tv_rank_pct"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="0%"
-                                android:textColor="#C4C4C4"
-                                android:textSize="@dimen/t_small"
-                                android:fontFamily="monospace"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-                        <ProgressBar
-                            android:id="@+id/pb_rank_xp"
-                            style="@android:style/Widget.ProgressBar.Horizontal"
-                            android:layout_width="match_parent"
-                            android:layout_height="8dp"
-                            android:layout_marginTop="10dp"
-                            android:max="100"
-                            android:progress="0"
-                            android:progressDrawable="@drawable/bg_bar_rank" />
-                    </LinearLayout>
+                        android:paddingHorizontal="@dimen/card_pad"
+                        android:paddingVertical="6dp"
+                        android:layout_marginBottom="18dp" />
 
+                    <!-- The road through all ten ranks -->
+                    <TextView
+                        style="@style/Forge.Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Rank road"
+                        android:layout_marginBottom="8dp" />
                     <LinearLayout
                         android:id="@+id/ll_rank_ladder"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
                         android:background="@drawable/bg_card"
-                        android:paddingVertical="4dp"
+                        android:paddingHorizontal="@dimen/card_pad"
+                        android:paddingVertical="8dp"
                         android:layout_marginBottom="18dp" />
                 </LinearLayout>
 
@@ -199,6 +299,57 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
+
+                    <!-- Badges -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:layout_marginBottom="8dp">
+                        <TextView
+                            style="@style/Forge.Label"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginBottom="0dp"
+                            android:text="Badges" />
+                        <TextView
+                            android:id="@+id/tv_badges_count"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
+                            android:text=""
+                            android:textColor="#FFD54F"
+                            android:textSize="@dimen/t_small"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/ll_badges"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:layout_marginBottom="10dp" />
+
+                    <!-- The week's XP as columns -->
+                    <TextView
+                        style="@style/Forge.Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Last 7 days"
+                        android:layout_marginBottom="8dp" />
+                    <LinearLayout
+                        android:id="@+id/ll_weekly_stats"
+                        android:layout_width="match_parent"
+                        android:layout_height="168dp"
+                        android:orientation="horizontal"
+                        android:baselineAligned="false"
+                        android:background="@drawable/bg_card"
+                        android:paddingHorizontal="@dimen/card_pad"
+                        android:paddingTop="14dp"
+                        android:paddingBottom="12dp"
+                        android:layout_marginBottom="18dp" />
+
                     <TextView
                         style="@style/Forge.Label"
                         android:layout_width="wrap_content"
@@ -215,27 +366,13 @@
                         android:paddingVertical="10dp"
                         android:minHeight="48dp"
                         android:layout_marginBottom="18dp" />
+
                     <TextView
+                        android:id="@+id/tv_time_label"
                         style="@style/Forge.Label"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Last 7 days"
-                        android:layout_marginBottom="8dp" />
-                    <LinearLayout
-                        android:id="@+id/ll_weekly_stats"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:background="@drawable/bg_card"
-                        android:paddingHorizontal="@dimen/card_pad"
-                        android:paddingVertical="10dp"
-                        android:minHeight="48dp"
-                        android:layout_marginBottom="18dp" />
-                    <TextView
-                        style="@style/Forge.Label"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Time today"
+                        android:text="Time tracked today"
                         android:layout_marginBottom="8dp" />
                     <LinearLayout
                         android:id="@+id/ll_time_allocation"
@@ -247,6 +384,7 @@
                         android:paddingVertical="10dp"
                         android:minHeight="48dp"
                         android:layout_marginBottom="18dp" />
+
                     <TextView
                         android:id="@+id/tv_account_label"
                         style="@style/Forge.Label"

@@ -1,48 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home screen widget: only RemoteViews-safe view classes may be used here -->
+<!--
+    Home screen widget, Today's plan (4×2): the axe and forge://today, the day's progress, labors as
+    [x] / [ ] lines (tap one to tick it), and what's next: your next calendar event or labor.
+    Only RemoteViews-safe view classes may be used here.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_today_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@drawable/widget_bg"
-    android:padding="16dp">
+    android:paddingHorizontal="18dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
-        <LinearLayout
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <ImageView
+            android:id="@+id/iv_widget_axe"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:src="@drawable/forge_axe"
+            android:contentDescription="Forge" />
+        <TextView
+            android:id="@+id/tv_widget_header"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:orientation="vertical">
-            <TextView
-                android:id="@+id/tv_widget_header"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="TODAY'S PLAN"
-                android:textColor="#9E9E9E"
-                android:textSize="@dimen/t_label"
-                android:textStyle="bold" />
-            <TextView
-                android:id="@+id/tv_widget_date"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:singleLine="true"
-                android:text="Today"
-                android:textColor="#F5F5F5"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+            android:layout_marginStart="7dp"
+            android:fontFamily="monospace"
+            android:singleLine="true"
+            android:text="forge://today"
+            android:textColor="#FF5252"
+            android:textSize="11sp" />
         <TextView
             android:id="@+id/tv_widget_count"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="monospace"
             android:text=""
             android:textColor="#4CAF50"
-            android:textSize="20sp"
-            android:fontFamily="monospace"
+            android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -50,52 +51,60 @@
         android:id="@+id/pb_widget_progress"
         style="@android:style/Widget.ProgressBar.Horizontal"
         android:layout_width="match_parent"
-        android:layout_height="6dp"
+        android:layout_height="4dp"
         android:layout_marginTop="10dp"
         android:max="100"
         android:progress="0"
         android:progressDrawable="@drawable/widget_progress_bar" />
 
     <LinearLayout
-        android:id="@+id/ll_widget_rows"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="6dp"
         android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/ll_widget_rows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
         <LinearLayout
             android:id="@+id/ll_labor_1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingVertical="7dp">
-            <ImageView
-                android:id="@+id/iv_check_1"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:src="@drawable/widget_check_pending"
-                android:contentDescription="@null" />
+            android:paddingVertical="5dp">
+            <TextView
+                android:id="@+id/tv_check_1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:text="[ ]"
+                android:textColor="#C4C4C4"
+                android:textSize="13sp" />
             <TextView
                 android:id="@+id/tv_labor_name_1"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="10dp"
+                android:fontFamily="monospace"
                 android:singleLine="true"
                 android:ellipsize="end"
                 android:text=""
                 android:textColor="#F5F5F5"
-                android:textSize="@dimen/t_body"
-                android:textStyle="bold" />
+                android:textSize="13sp" />
             <TextView
                 android:id="@+id/tv_next_1"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="NEXT"
-                android:textColor="#FF9800"
-                android:textSize="@dimen/t_label"
-                android:textStyle="bold"
+                android:fontFamily="monospace"
+                android:text="next"
+                android:textColor="#FF5252"
+                android:textSize="10sp"
                 android:visibility="gone" />
         </LinearLayout>
         <LinearLayout
@@ -104,34 +113,36 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingVertical="7dp">
-            <ImageView
-                android:id="@+id/iv_check_2"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:src="@drawable/widget_check_pending"
-                android:contentDescription="@null" />
+            android:paddingVertical="5dp">
+            <TextView
+                android:id="@+id/tv_check_2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:text="[ ]"
+                android:textColor="#C4C4C4"
+                android:textSize="13sp" />
             <TextView
                 android:id="@+id/tv_labor_name_2"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="10dp"
+                android:fontFamily="monospace"
                 android:singleLine="true"
                 android:ellipsize="end"
                 android:text=""
                 android:textColor="#F5F5F5"
-                android:textSize="@dimen/t_body"
-                android:textStyle="bold" />
+                android:textSize="13sp" />
             <TextView
                 android:id="@+id/tv_next_2"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="NEXT"
-                android:textColor="#FF9800"
-                android:textSize="@dimen/t_label"
-                android:textStyle="bold"
+                android:fontFamily="monospace"
+                android:text="next"
+                android:textColor="#FF5252"
+                android:textSize="10sp"
                 android:visibility="gone" />
         </LinearLayout>
         <LinearLayout
@@ -140,34 +151,36 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingVertical="7dp">
-            <ImageView
-                android:id="@+id/iv_check_3"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:src="@drawable/widget_check_pending"
-                android:contentDescription="@null" />
+            android:paddingVertical="5dp">
+            <TextView
+                android:id="@+id/tv_check_3"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:text="[ ]"
+                android:textColor="#C4C4C4"
+                android:textSize="13sp" />
             <TextView
                 android:id="@+id/tv_labor_name_3"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="10dp"
+                android:fontFamily="monospace"
                 android:singleLine="true"
                 android:ellipsize="end"
                 android:text=""
                 android:textColor="#F5F5F5"
-                android:textSize="@dimen/t_body"
-                android:textStyle="bold" />
+                android:textSize="13sp" />
             <TextView
                 android:id="@+id/tv_next_3"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="NEXT"
-                android:textColor="#FF9800"
-                android:textSize="@dimen/t_label"
-                android:textStyle="bold"
+                android:fontFamily="monospace"
+                android:text="next"
+                android:textColor="#FF5252"
+                android:textSize="10sp"
                 android:visibility="gone" />
         </LinearLayout>
         <LinearLayout
@@ -176,34 +189,36 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingVertical="7dp">
-            <ImageView
-                android:id="@+id/iv_check_4"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:src="@drawable/widget_check_pending"
-                android:contentDescription="@null" />
+            android:paddingVertical="5dp">
+            <TextView
+                android:id="@+id/tv_check_4"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:text="[ ]"
+                android:textColor="#C4C4C4"
+                android:textSize="13sp" />
             <TextView
                 android:id="@+id/tv_labor_name_4"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="10dp"
+                android:fontFamily="monospace"
                 android:singleLine="true"
                 android:ellipsize="end"
                 android:text=""
                 android:textColor="#F5F5F5"
-                android:textSize="@dimen/t_body"
-                android:textStyle="bold" />
+                android:textSize="13sp" />
             <TextView
                 android:id="@+id/tv_next_4"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="NEXT"
-                android:textColor="#FF9800"
-                android:textSize="@dimen/t_label"
-                android:textStyle="bold"
+                android:fontFamily="monospace"
+                android:text="next"
+                android:textColor="#FF5252"
+                android:textSize="10sp"
                 android:visibility="gone" />
         </LinearLayout>
         <LinearLayout
@@ -212,34 +227,36 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingVertical="7dp">
-            <ImageView
-                android:id="@+id/iv_check_5"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:src="@drawable/widget_check_pending"
-                android:contentDescription="@null" />
+            android:paddingVertical="5dp">
+            <TextView
+                android:id="@+id/tv_check_5"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:text="[ ]"
+                android:textColor="#C4C4C4"
+                android:textSize="13sp" />
             <TextView
                 android:id="@+id/tv_labor_name_5"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="10dp"
+                android:fontFamily="monospace"
                 android:singleLine="true"
                 android:ellipsize="end"
                 android:text=""
                 android:textColor="#F5F5F5"
-                android:textSize="@dimen/t_body"
-                android:textStyle="bold" />
+                android:textSize="13sp" />
             <TextView
                 android:id="@+id/tv_next_5"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="NEXT"
-                android:textColor="#FF9800"
-                android:textSize="@dimen/t_label"
-                android:textStyle="bold"
+                android:fontFamily="monospace"
+                android:text="next"
+                android:textColor="#FF5252"
+                android:textSize="10sp"
                 android:visibility="gone" />
         </LinearLayout>
         <LinearLayout
@@ -248,82 +265,95 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingVertical="7dp">
-            <ImageView
-                android:id="@+id/iv_check_6"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:src="@drawable/widget_check_pending"
-                android:contentDescription="@null" />
+            android:paddingVertical="5dp">
+            <TextView
+                android:id="@+id/tv_check_6"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:text="[ ]"
+                android:textColor="#C4C4C4"
+                android:textSize="13sp" />
             <TextView
                 android:id="@+id/tv_labor_name_6"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="10dp"
+                android:fontFamily="monospace"
                 android:singleLine="true"
                 android:ellipsize="end"
                 android:text=""
                 android:textColor="#F5F5F5"
-                android:textSize="@dimen/t_body"
-                android:textStyle="bold" />
+                android:textSize="13sp" />
             <TextView
                 android:id="@+id/tv_next_6"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="NEXT"
-                android:textColor="#FF9800"
-                android:textSize="@dimen/t_label"
-                android:textStyle="bold"
+                android:fontFamily="monospace"
+                android:text="next"
+                android:textColor="#FF5252"
+                android:textSize="10sp"
                 android:visibility="gone" />
         </LinearLayout>
-    </LinearLayout>
+        </LinearLayout>
 
-    <LinearLayout
-        android:id="@+id/ll_widget_all_done"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:visibility="gone">
-        <ImageView
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@drawable/widget_check_done"
-            android:contentDescription="@null" />
-        <LinearLayout
-            android:layout_width="0dp"
+        <TextView
+            android:id="@+id/tv_widget_empty"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="12dp"
-            android:orientation="vertical">
+            android:paddingTop="8dp"
+            android:fontFamily="monospace"
+            android:text="$ no labors yet · open Forge to add one"
+            android:textColor="#9E9E9E"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/ll_widget_all_done"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="8dp"
+            android:visibility="gone">
             <TextView
-                android:id="@+id/tv_widget_all_done"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="All done. Nice work."
-                android:textColor="#F5F5F5"
-                android:textSize="18sp"
+                android:fontFamily="monospace"
+                android:text="[x] every labor done"
+                android:textColor="#4CAF50"
+                android:textSize="14sp"
                 android:textStyle="bold" />
             <TextView
                 android:id="@+id/tv_widget_done_sub"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="monospace"
                 android:text=""
                 android:textColor="#9E9E9E"
-                android:textSize="@dimen/t_small" />
+                android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
 
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:layout_marginTop="4dp"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_dash"
+        android:contentDescription="@null" />
+
     <TextView
-        android:id="@+id/tv_widget_empty"
+        android:id="@+id/tv_widget_next"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:text="Open Forge to set today's labors"
-        android:textColor="#9E9E9E"
-        android:textSize="@dimen/t_body"
-        android:visibility="gone" />
+        android:paddingTop="7dp"
+        android:fontFamily="monospace"
+        android:singleLine="true"
+        android:ellipsize="end"
+        android:text=""
+        android:textColor="#F5F5F5"
+        android:textSize="12sp" />
 </LinearLayout>

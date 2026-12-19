@@ -6,6 +6,7 @@ import com.forge.app.util.Gemini
 import com.forge.app.data.ForgeRepository
 import com.forge.app.data.model.CoachMessage
 import com.forge.app.data.model.RankSystem
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.*
 
@@ -82,6 +83,23 @@ class CoachViewModel(
         val streak = repository.calculateStreak()
         val labors = repository.getLaborsForDateSync(today)
         val open = labors.filter { !it.done }.joinToString(", ") { it.name }.ifEmpty { "none" }
+        // What he "reads": food and training too, so his answers can use them
+        val fuel = try {
+            com.forge.app.ui.fuel.FuelFragment.todaySummary(appContext)?.let { (kcalLeft, proteinLeft) ->
+                val g = com.forge.app.fuel.Fuel.goals(appContext)
+                "${g.kcal - kcalLeft} of ${g.kcal} kcal eaten, ${maxOf(0, proteinLeft)} g protein still to eat"
+            } ?: "no calorie goal set"
+        } catch (_: Exception) { "unknown" }
+        val gym = try {
+            val dao = com.forge.app.gym.GymDatabase.get(appContext).gymDao()
+            val active = dao.activeWorkoutNow()
+            val last = dao.recentWorkouts(1).first().firstOrNull()
+            when {
+                active != null -> "a workout (${active.name}) is in progress"
+                last != null -> "last workout: ${last.name} on ${last.date}"
+                else -> "no workouts logged yet"
+            }
+        } catch (_: Exception) { "unknown" }
 
         return """
             User context:
@@ -91,6 +109,8 @@ class CoachViewModel(
             - Labors still open: $open
             - Focus time today: ${stats?.focusMinutes ?: 0} minutes
             - Reflection done: ${stats?.reflectionDone ?: false}
+            - Food today: $fuel
+            - Training: $gym
             - Current time: ${Calendar.getInstance().get(Calendar.HOUR_OF_DAY)}:${String.format("%02d", Calendar.getInstance().get(Calendar.MINUTE))}
         """.trimIndent()
     }

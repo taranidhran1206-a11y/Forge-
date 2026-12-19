@@ -83,10 +83,13 @@ export function fuelLine() {
 const r1 = (v) => Math.round(v * 10) / 10;
 const nz = (v) => (Number.isFinite(+v) && +v > 0 ? +v : 0);
 const plain = (w) => { const r = Math.round(w * 10) / 10; return Number.isInteger(r) ? String(r) : String(r); };
-const itemOf = (o) => ({ name: o.name || "Food", grams: nz(o.grams), kcal: nz(o.kcal), protein: nz(o.protein), carbs: nz(o.carbs), fat: nz(o.fat), fiber: nz(o.fiber) });
+// ref says where an item's numbers come from ("USDA · Bread, paratha" or "Open Food Facts"); empty for an estimate.
+// lookup is the USDA search Gemini suggested; it isn't saved.
+const itemOf = (o) => ({ name: o.name || "Food", grams: nz(o.grams), kcal: nz(o.kcal), protein: nz(o.protein), carbs: nz(o.carbs), fat: nz(o.fat), fiber: nz(o.fiber),
+  ref: String(o.ref || "").trim(), lookup: String(o.usda || "").trim() });
 const scaled = (i, f) => ({ ...i, grams: i.grams * f, kcal: i.kcal * f, protein: i.protein * f, carbs: i.carbs * f, fat: i.fat * f, fiber: i.fiber * f });
 const sum = (items, k) => items.reduce((s, i) => s + (i[k] || 0), 0);
-const itemsJson = (items) => JSON.stringify(items.map((i) => ({ name: i.name, grams: r1(i.grams), kcal: r1(i.kcal), protein: r1(i.protein), carbs: r1(i.carbs), fat: r1(i.fat), fiber: r1(i.fiber) })));
+const itemsJson = (items) => JSON.stringify(items.map((i) => ({ name: i.name, grams: r1(i.grams), kcal: r1(i.kcal), protein: r1(i.protein), carbs: r1(i.carbs), fat: r1(i.fat), fiber: r1(i.fiber), ...(i.ref ? { ref: i.ref } : {}) })));
 
 const SYSTEM = `You estimate nutrition for a calorie tracker used by a young man in Malaysia who lifts weights.
 Identify each food and drink, estimate the portion in grams from what you can see or what is described
@@ -95,8 +98,12 @@ standard nutrition data. Know Malaysian and Asian dishes well (nasi lemak, roti 
 teh tarik, kopi, mamak food, kuih) as well as western food. Count cooking oil, sauces, sambal and sugar in drinks.
 Answer ONLY with JSON:
 {"name": short meal name, "items": [{"name": "...", "grams": number, "kcal": number, "protein": number,
-  "carbs": number, "fat": number, "fiber": number}], "health_score": 1-10 (10 = great for a lifter's goals),
+  "carbs": number, "fat": number, "fiber": number, "usda": "..."}], "health_score": 1-10 (10 = great for a lifter's goals),
  "note": one short sentence on what's good or what to watch, "confidence": "high"|"medium"|"low"}
+"grams" is the edible weight of that item as eaten. "usda" is a few plain English words to find that item in
+the USDA FoodData Central database, naming the closest generic food as it is cooked (for example "paratha" for
+roti canai, "rice white cooked" for plain rice, "rice cooked in coconut milk" for nasi lemak rice, "tea with milk
+and sugar" for teh tarik, "chicken drumstick fried"). Split mixed plates into their parts so each part can be found.
 If there is no food at all, answer {"name": "", "items": [], "note": "No food found", "confidence": "low"}.`;
 
 function parse(reply, source) {
@@ -107,17 +114,56 @@ function parse(reply, source) {
   };
 }
 async function fromPhoto(img) {
-  return parse(await G.ask(SYSTEM, [img, "What's in this meal?"], { json: true, temperature: 0.2, maxTokens: 1500 }), "photo");
+  return ground(parse(await G.ask(SYSTEM, [img, "What's in this meal?"], { json: true, temperature: 0.2, maxTokens: 1500 }), "photo"));
 }
 async function fromText(text) {
-  return parse(await G.ask(SYSTEM, [`I ate: ${text}`], { json: true, temperature: 0.2, maxTokens: 1500 }), "text");
+  return ground(parse(await G.ask(SYSTEM, [`I ate: ${text}`], { json: true, temperature: 0.2, maxTokens: 1500 }), "text"));
 }
 async function fix(before, correction, img) {
   const prev = JSON.stringify({ name: before.name, items: JSON.parse(itemsJson(before.items)) });
   const parts = [...(img ? [img] : []), `Your earlier estimate was: ${prev}\nCorrection from me: ${correction}\nGive the corrected estimate for the whole meal.`];
-  const out = parse(await G.ask(SYSTEM, parts, { json: true, temperature: 0.2, maxTokens: 1500 }), before.source);
+  const out = await ground(parse(await G.ask(SYSTEM, parts, { json: true, temperature: 0.2, maxTokens: 1500 }), before.source));
   out.meal = before.meal;
   return out;
+}
+
+// ── nutrition database (USDA FoodData Central, through /api/food; see Fuel.kt) ──
+
+/** A match counts only when its calories per 100 g are within reach of Gemini's own (Fuel.believable). */
+export function believable(item, hit) {
+  if (item.grams <= 0) return false;
+  if (hit.kcal <= 0) return item.kcal <= 5;
+  if (item.kcal <= 0) return false;
+  const ratio = hit.kcal / (item.kcal / item.grams * 100);
+  return ratio >= 0.6 && ratio <= 1.67;
+}
+
+async function usda(q) {
+  const cache = S.prefs.get("fuel_usda", {}) || {};
+  if (q in cache) return cache[q];
+  const res = await fetch(`/api/food?q=${encodeURIComponent(q)}`);
+  if (!res.ok) throw new Error(`lookup answered ${res.status}`);
+  const match = (await res.json()).match || null;
+  const next = Object.keys(cache).length > 400 ? {} : cache;
+  next[q] = match;
+  S.prefs.set("fuel_usda", next);
+  return match;
+}
+
+/** Each item's calories and macros from USDA where it has the food; Gemini's estimate where it doesn't. Never throws. */
+async function ground(est) {
+  await Promise.all(est.items.map(async (item) => {
+    const q = (item.lookup || "").trim().toLowerCase();
+    if (q.length < 2 || item.grams <= 0) return;
+    let hit = null;
+    try { hit = await usda(q); } catch { return; }
+    if (!hit || !(hit.kcal >= 0) || !believable(item, hit)) return;
+    const f = item.grams / 100;
+    Object.assign(item, { kcal: hit.kcal * f, protein: (hit.protein || 0) * f, carbs: (hit.carbs || 0) * f, fat: (hit.fat || 0) * f, fiber: (hit.fiber || 0) * f });
+    const d = String(hit.description || "");
+    item.ref = "USDA · " + (d.length <= 60 ? d : d.slice(0, 57).replace(/[,\s]+$/, "") + "…");
+  }));
+  return est;
 }
 async function lookup(barcode) {
   const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${barcode.replace(/\D/g, "")}.json?fields=product_name,brands,nutriments,serving_quantity,serving_size`);
@@ -130,7 +176,7 @@ async function lookup(barcode) {
   if (!kcal && g("energy_100g")) kcal = g("energy_100g") / 4.184;
   const brand = (p.brands || "").split(",")[0].trim();
   const name = [brand, p.product_name || ""].filter(Boolean).join(" ") || `Product ${barcode}`;
-  return { name, per100: { name, grams: 100, kcal, protein: g("proteins_100g"), carbs: g("carbohydrates_100g"), fat: g("fat_100g"), fiber: g("fiber_100g") }, serving: nz(p.serving_quantity) || null };
+  return { name, per100: { name, grams: 100, kcal, protein: g("proteins_100g"), carbs: g("carbohydrates_100g"), fat: g("fat_100g"), fiber: g("fiber_100g"), ref: "Open Food Facts" }, serving: nz(p.serving_quantity) || null };
 }
 
 // ── the page ──
@@ -349,7 +395,9 @@ function resultSheet(est, existing) {
     const list = card({ class: "flat" });
     items.forEach((it, i) => list.append(h("div", { role: "button", tabIndex: 0, style: { padding: "6px 0", cursor: "pointer" }, onclick: () => editItem(est.items, est.items[i], draw) },
       twoColumn(it.name, `${Math.round(it.kcal)} kcal`, { bold: true }),
-      sub((it.grams > 0 ? `${plain(it.grams)} g · ` : "") + `P ${Math.round(it.protein)} · C ${Math.round(it.carbs)} · F ${Math.round(it.fat)}`))));
+      sub((it.grams > 0 ? `${plain(it.grams)} g · ` : "") + `P ${Math.round(it.protein)} · C ${Math.round(it.carbs)} · F ${Math.round(it.fat)}`),
+      h("div.mono.ref", { class: it.ref ? "db" : "" }, it.ref || "estimate"))));
+    if (items.some((i) => (i.ref || "").startsWith("USDA"))) list.append(h("div.sub", { style: { fontSize: "12px", padding: "6px 0 2px" } }, "Items marked USDA use USDA FoodData Central's values for their grams."));
     list.append(quiet("Add an item", () => { est.items.push({ name: "Item", grams: 0, kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }); editItem(est.items, est.items[est.items.length - 1], draw); }));
     body.append(list);
     body.append(label("Fix results"));
@@ -408,7 +456,12 @@ function editItem(items, item, done) {
         if (onlyGrams && oldGrams > 0) {
           const s = g / oldGrams;
           item.kcal *= s; item.protein *= s; item.carbs *= s; item.fat *= s; item.fiber *= s;
-        } else Object.assign(item, { kcal: k, protein: pr, carbs: cb, fat: ft });
+        } else {
+          // Numbers typed in by hand are yours, not the database's
+          const changed = Math.abs(k - item.kcal) >= 0.05 || Math.abs(pr - item.protein) >= 0.05 || Math.abs(cb - item.carbs) >= 0.05 || Math.abs(ft - item.fat) >= 0.05;
+          Object.assign(item, { kcal: k, protein: pr, carbs: cb, fat: ft });
+          if (changed) item.ref = "";
+        }
         item.grams = g;
         done();
       } },

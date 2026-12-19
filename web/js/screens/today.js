@@ -2,7 +2,7 @@
 import * as S from "../store.js";
 import * as L from "../logic.js";
 import * as F from "../focus-state.js";
-import { h, icon, label, secondary, card, bar, dialog, confirm, toast, input } from "../ui.js";
+import { h, icon, label, secondary, card, bar, dialog, confirm, toast, input, chip, chips } from "../ui.js";
 import { openVerdict, saved as savedVerdict } from "./verdict.js";
 import { fuelLine, fuelToday } from "./fuel.js";
 import { openAccount } from "./rank.js";
@@ -33,12 +33,14 @@ export function render(main, { go }) {
   const page = h("div.page.wide");
   main.append(page);
   const d = L.today();
+  L.refileOldLabors();
   const labors = L.laborsOn(d);
 
-  // Header: axe, date, streak
+  // Header: axe, a shell prompt over the date (the light terminal touch), streak
+  const who = (Sync.state().user?.name || "").trim().split(" ")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
   page.append(h("div.today-head",
     h("img", { src: "web/img/forge_axe.png", alt: "" }),
-    h("div.grow", label("Today's plan"), h("h1.title", L.fmtLong())),
+    h("div.grow", h("div.prompt", `${who ? who + "@" : ""}forge:`, h("span", "~/today"), " $"), h("h1.title", L.fmtLong())),
     h("div.streak", { title: "Streak" }, icon("flame"), String(L.streak())),
     accountButton()));
 
@@ -58,11 +60,11 @@ export function render(main, { go }) {
   const earned = L.xpOn(d);
   const open = labors.filter((l) => !l.done).reduce((s, l) => s + l.xpReward, 0);
   left.append(card({ class: "labor-sum" },
-    h("div.hrow", h("div.grow.row-text", "Labors"), h("span.count", `${done}/${labors.length}`)),
+    h("div.hrow", h("div.grow.cmd", "$ labors --today"), h("span.count", `${done}/${labors.length}`)),
     bar(labors.length ? done / labors.length : 0, "#4CAF50"),
-    h("div.sub", !labors.length ? "No labors yet. Add your first one below."
-      : done === labors.length ? `All done. Nice work. ${earned} XP earned today.`
-        : `${earned} XP earned today · ${open} XP still on the table`)));
+    h("div.sub.mono-sub", !labors.length ? "No labors yet. Add your first one below."
+      : done === labors.length ? `All done. +${earned} XP earned today.`
+        : `+${earned} XP earned · +${open} XP on the table`)));
 
   // Labors by time of day; the first open one is up next
   const order = ["MORNING", "AFTERNOON", "EVENING"];
@@ -72,7 +74,7 @@ export function render(main, { go }) {
   const nextId = ordered.find((l) => !l.done)?.id;
   const section = (name, list) => {
     if (!list.length) return;
-    left.append(h("div.labor-header", name));
+    left.append(h("div.labor-header", `# ${name}`));
     list.forEach((l) => left.append(laborRow(l, l.id === nextId, go)));
   };
   order.forEach((s) => section(s, known.filter((l) => l.timeOfDay.toUpperCase() === s)));
@@ -118,7 +120,7 @@ export function render(main, { go }) {
   T.plan.show("Battle plan and weekly rules");
   T.physique.show("Progress photos and Hercules' read");
 
-  right.append(card(label("Shield wall"), h("div.shield-text", L.SHIELD_QUOTES[L.dayOfYear() % L.SHIELD_QUOTES.length])));
+  right.append(card(h("div.cmd.small", "> shield_wall"), h("div.shield-text", L.SHIELD_QUOTES[L.dayOfYear() % L.SHIELD_QUOTES.length])));
   right.append(h("div.sub.center.faint", { style: { padding: "4px 0 8px" } }, "Alarm, time tracker and app nudges live in the Forge app on your phone."));
 
   return () => { tick(); clearInterval(gymClock); };
@@ -171,7 +173,8 @@ function ago(t) {
 function laborRow(l, isNext, go) {
   const name = l.name.toLowerCase();
   const focusable = !l.done && (name.includes("deep work") || name.includes("focus") || name.includes("study"));
-  const desc = l.description || "Complete this task";
+  const desc = (l.description || "").trim();
+  const line = isNext ? (desc ? `Up next · ${desc}` : "Up next") : desc;
   const el = h("div.card.labor.tap", {
     class: (isNext ? "next " : "") + (l.done ? "done" : ""), role: "button", tabIndex: 0,
     "aria-label": `${l.name}, ${l.done ? "done" : "not done"}, ${l.xpReward} XP`,
@@ -180,7 +183,7 @@ function laborRow(l, isNext, go) {
     oncontextmenu: (e) => { e.preventDefault(); options(l, go); },
   },
   h("span.check", icon(l.done ? "check_done" : "check_pending")),
-  h("div.grow", h("div.name", l.name), h("div.sub", isNext ? `Up next · ${desc}` : desc)),
+  h("div.grow", h("div.name", l.name), line ? h("div.sub", line) : null),
   focusable ? h("button.focus-pill", { type: "button", onclick: (e) => { e.stopPropagation(); startFocus(l.name, go); } }, "Focus") : null,
   h("span.xp", `+${l.xpReward}`),
   h("button", { type: "button", "aria-label": `More for ${l.name}`, onclick: (e) => { e.stopPropagation(); options(l, go); } }, icon("chevron", "chev" + (l.done ? " gone" : ""))));
@@ -220,11 +223,18 @@ function options(l, go) {
 function laborDialog(l) {
   const name = input("Labor name", l?.name || "");
   const desc = input("Description (optional)", l?.description || "");
+  // When in the day, so it lands under the right heading; a new labor's name can give it away until you pick
+  let part = l && L.PARTS.includes(String(l.timeOfDay).toUpperCase()) ? String(l.timeOfDay).toUpperCase() : L.partForHour(new Date().getHours());
+  let byHand = !!l;
+  const row = h("div");
+  const draw = () => row.replaceChildren(chips(L.PARTS.map((p) => chip(L.partTitle(p), p === part, () => { part = p; byHand = true; draw(); })), true));
+  draw();
+  if (!l) name.addEventListener("input", () => { if (!byHand) { const g = L.partGuess(name.value); if (g !== part) { part = g; draw(); } } });
   const save = () => {
     const n = name.value.trim();
     if (!n) return;
-    if (l) L.editLabor(l, n, desc.value.trim()); else L.addLabor(n, desc.value.trim());
+    if (l) L.editLabor(l, n, desc.value.trim(), part); else L.addLabor(n, desc.value.trim(), part);
   };
-  const d = dialog({ title: l ? "Edit labor" : "Add labor", content: h("div", name, desc), buttons: [{ text: l ? "Save" : "Add", fn: save }] });
+  const d = dialog({ title: l ? "Edit labor" : "Add labor", content: h("div", name, desc, label("When", { margin: "14px 0 8px" }), row), buttons: [{ text: l ? "Save" : "Add", fn: save }] });
   [name, desc].forEach((f) => f.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); d.close(); save(); } }));
 }

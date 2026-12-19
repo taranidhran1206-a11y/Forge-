@@ -36,7 +36,34 @@ class ReflectFragment : Fragment() {
 
         setupRecycler()
         setupInput()
+        setupReminder()
         observeViewModel()
+    }
+
+    /** "Reminder · 21:30 every day": tap the row to change the time, the switch to turn it off or on. */
+    private fun setupReminder() {
+        val c = requireContext()
+        fun draw() {
+            val b = _binding ?: return
+            val on = ReflectReminder.isOn(c)
+            b.tvReflectReminder.text = if (on) "${ReflectReminder.clock(c, ReflectReminder.minuteOfDay(c))} every day" else "Off · no reminder"
+            b.btnReflectReminder.text = if (on) "On" else "Off"
+            b.btnReflectReminder.setTextColor(if (on) 0xFFFF8A80.toInt() else 0xFFF5F5F5.toInt())
+            b.btnReflectReminder.setBackgroundResource(if (on) com.forge.app.R.drawable.bg_chip_on else com.forge.app.R.drawable.bg_chip_neutral)
+            b.btnReflectReminder.contentDescription = if (on) "Reminder on, tap to turn off" else "Reminder off, tap to turn on"
+        }
+        binding.btnReflectReminder.setOnClickListener {
+            ReflectReminder.set(c, !ReflectReminder.isOn(c))
+            draw()
+        }
+        binding.rowReflectReminder.setOnClickListener {
+            val m = ReflectReminder.minuteOfDay(c)
+            android.app.TimePickerDialog(c, com.forge.app.R.style.ForgeDialogTheme, { _, hour, minute ->
+                ReflectReminder.set(c, true, hour * 60 + minute)
+                draw()
+            }, m / 60, m % 60, android.text.format.DateFormat.is24HourFormat(c)).show()
+        }
+        draw()
     }
 
     private fun setupRecycler() {

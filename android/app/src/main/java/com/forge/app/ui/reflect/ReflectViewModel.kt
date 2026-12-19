@@ -25,29 +25,9 @@ class ReflectViewModel(
     private val _xpToastEvent = MutableLiveData<XpEvent?>(null)
     val xpToastEvent: LiveData<XpEvent?> = _xpToastEvent
 
-    private val prompts = listOf(
-        "What battle did you win today?",
-        "Where did you waste ammo?",
-        "What's your mission tomorrow?",
-        "What fear did you face?",
-        "What would your future self thank you for?",
-        "What pattern are you stuck in?",
-        "What distraction did you eliminate?",
-        "Who did you help level up today?",
-        "What skill did you sharpen?",
-        "Where did you show discipline?",
-        "What system broke down today?",
-        "What did you learn the hard way?",
-        "What's the one thing you must do tomorrow?",
-        "Rate your focus today. Why?",
-        "What's holding you back right now?"
-    )
+    private val prompts = ReflectPrompts.ALL
 
-    val todayPrompt: LiveData<String> = MutableLiveData<String>().apply {
-        // Use day of year to rotate through prompts
-        val dayOfYear = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
-        value = prompts[dayOfYear % prompts.size]
-    }
+    val todayPrompt: LiveData<String> = MutableLiveData(ReflectPrompts.today())
 
     init {
         loadTodayReflection()

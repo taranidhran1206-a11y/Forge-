@@ -40,9 +40,61 @@ object WidgetHelper {
             writeRankData(app, rank.title, totalXp, RankSystem.getProgress(totalXp), rank.colorHex)
 
             writeStreakData(app, repository.calculateStreak(), labors.count { it.done }, labors.size)
+            writeWeek(app, repository)
+            writeFuel(app)
         }
         pushAll(app)
         scheduleMidnightRefresh(app)
+    }
+
+    /** The last seven days for the rank widget, oldest first: "1" where a labor was done, "0" where not. */
+    private suspend fun writeWeek(context: Context, repository: ForgeRepository) {
+        try {
+            val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -6) }
+            val days = StringBuilder()
+            repeat(7) {
+                val stats = repository.getStats(sdf.format(cal.time))
+                days.append(if (stats != null && stats.laborsCompleted > 0) '1' else '0')
+                cal.add(Calendar.DAY_OF_YEAR, 1)
+            }
+            context.getSharedPreferences("forge_widget_prefs", Context.MODE_PRIVATE).edit().putString("week_days", days.toString()).apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Today's calories, macros and goal for the Fuel widget. */
+    suspend fun writeFuel(context: Context) = withContext(Dispatchers.IO) {
+        try {
+            val app = context.applicationContext
+            val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+            val meals = com.forge.app.fuel.FuelDatabase.get(app).dao().dayNow(today)
+            val hasGoal = com.forge.app.fuel.Fuel.hasProfile(app)
+            val g = com.forge.app.fuel.Fuel.goals(app)
+            app.getSharedPreferences("forge_widget_prefs", Context.MODE_PRIVATE).edit()
+                .putString("fuel_date", today)
+                .putInt("fuel_goal", if (hasGoal) g.kcal else 0)
+                .putInt("fuel_protein_goal", if (hasGoal) g.protein else 0)
+                .putInt("fuel_eaten", meals.sumOf { it.kcal })
+                .putInt("fuel_protein", meals.sumOf { it.protein }.toInt())
+                .putInt("fuel_carbs", meals.sumOf { it.carbs }.toInt())
+                .putInt("fuel_fat", meals.sumOf { it.fat }.toInt())
+                .putInt("fuel_meals", meals.size)
+                .apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    /** After a meal is logged or changed: the Fuel widget, straight away. */
+    suspend fun refreshFuel(context: Context) {
+        writeFuel(context)
+        val app = context.applicationContext
+        try {
+            val manager = AppWidgetManager.getInstance(app)
+            val ids = manager.getAppWidgetIds(ComponentName(app, com.forge.app.widget.FuelWidget::class.java))
+            if (ids.isNotEmpty()) manager.updateAppWidget(ids, com.forge.app.widget.FuelWidget().buildViews(app))
+        } catch (_: Exception) {
+        }
     }
 
     /**
@@ -76,6 +128,12 @@ object WidgetHelper {
             }
             ids(ForgeStreakWidgetProvider::class.java).takeIf { it.isNotEmpty() }?.let {
                 manager.updateAppWidget(it, ForgeStreakWidgetProvider.buildViews(app))
+            }
+            ids(com.forge.app.widget.FocusWidget::class.java).takeIf { it.isNotEmpty() }?.let {
+                manager.updateAppWidget(it, com.forge.app.widget.FocusWidget().buildViews(app))
+            }
+            ids(com.forge.app.widget.FuelWidget::class.java).takeIf { it.isNotEmpty() }?.let {
+                manager.updateAppWidget(it, com.forge.app.widget.FuelWidget().buildViews(app))
             }
         } catch (_: Exception) {
         }

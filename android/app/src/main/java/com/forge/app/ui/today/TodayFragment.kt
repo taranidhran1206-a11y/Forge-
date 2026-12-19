@@ -22,6 +22,7 @@ import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.forge.app.R
 import com.forge.app.data.model.Labor
+import com.forge.app.data.model.LaborTime
 import com.forge.app.databinding.FragmentTodayBinding
 import com.forge.app.focus.FocusState
 import com.forge.app.ui.ForgeViewModelFactory
@@ -100,8 +101,21 @@ class TodayFragment : Fragment() {
         bindAccount()
     }
 
+    /** "tarani@forge:~/today $" over the date: your first name when signed in, plain "forge" when not. */
+    private fun bindPrompt() {
+        val b = _binding ?: return
+        val c = requireContext()
+        val who = if (com.forge.app.sync.Account.configured) com.forge.app.sync.Account.user(c)?.name
+            ?.trim()?.split(" ")?.firstOrNull()?.lowercase()?.filter { it.isLetterOrDigit() }?.takeIf { it.isNotEmpty() } else null
+        val host = if (who != null) "$who@forge:" else "forge:"
+        val text = android.text.SpannableString("$host~/today $")
+        text.setSpan(android.text.style.ForegroundColorSpan(0xFFFF5252.toInt()), host.length, host.length + "~/today".length, 0)
+        b.tvPrompt.text = text
+    }
+
     /** Your initial in a red ring when signed in; a person to tap when not. */
     private fun bindAccount() {
+        bindPrompt()
         val b = _binding ?: return
         val c = requireContext()
         b.btnSettings.setOnClickListener { com.forge.app.ui.settings.SettingsUi.open(this) { bindAccount() } }
@@ -289,7 +303,7 @@ class TodayFragment : Fragment() {
         }
     }
 
-    /** Add when [labor] is null, edit otherwise. */
+    /** Add when [labor] is null, edit otherwise. Asks for the part of the day, so it lands under the right heading. */
     private fun showLaborDialog(labor: Labor?) {
         val context = requireContext()
         val layout = LinearLayout(context).apply {
@@ -301,6 +315,36 @@ class TodayFragment : Fragment() {
         layout.addView(nameInput)
         layout.addView(descInput)
 
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        var part = labor?.timeOfDay?.uppercase()?.takeIf { it in LaborTime.ALL } ?: LaborTime.forHour(hour)
+        var chosenByHand = labor != null
+        layout.addView(com.forge.app.ui.kit.Kit.label(context, "When", bottom = 6).apply {
+            (layoutParams as LinearLayout.LayoutParams).topMargin = com.forge.app.ui.kit.Kit.dp(context, 18)
+        })
+        val (scroll, chips) = com.forge.app.ui.kit.Kit.chipRow(context)
+        fun drawChips() {
+            chips.removeAllViews()
+            LaborTime.ALL.forEach { p ->
+                chips.addView(com.forge.app.ui.kit.Kit.chip(context, LaborTime.title(p), p == part) {
+                    part = p
+                    chosenByHand = true
+                    drawChips()
+                }.apply { id = partChipId(p) })
+            }
+        }
+        drawChips()
+        layout.addView(scroll)
+        // A new labor's name can give its time away ("Morning prep"), until you pick one yourself
+        if (labor == null) nameInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (chosenByHand) return
+                val guess = LaborTime.guess(s?.toString() ?: "", hour)
+                if (guess != part) { part = guess; drawChips() }
+            }
+        })
+
         AlertDialog.Builder(context, R.style.TerminalDialogTheme)
             .setTitle(if (labor == null) "Add labor" else "Edit labor")
             .setView(layout)
@@ -308,12 +352,19 @@ class TodayFragment : Fragment() {
                 val name = nameInput.text.toString().trim()
                 val desc = descInput.text.toString().trim()
                 if (name.isNotEmpty()) {
-                    if (labor == null) viewModel.addLabor(name, desc)
-                    else viewModel.editLabor(labor, name, desc)
+                    if (labor == null) viewModel.addLabor(name, desc, part)
+                    else viewModel.editLabor(labor, name, desc, part)
                 }
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    private fun partChipId(part: String) = when (part) {
+        LaborTime.MORNING -> R.id.chip_part_morning
+        LaborTime.AFTERNOON -> R.id.chip_part_afternoon
+        LaborTime.EVENING -> R.id.chip_part_evening
+        else -> R.id.chip_part_anytime
     }
 
     private fun showLaborOptionsDialog(labor: Labor) {
@@ -362,8 +413,8 @@ class TodayFragment : Fragment() {
         val open = labors.filter { !it.done }.sumOf { it.xpReward }
         binding.tvLaborSub.text = when {
             total == 0 -> "No labors yet. Add your first one below."
-            done == total -> "All done. Nice work. $earned XP earned today."
-            else -> "$earned XP earned today · $open XP still on the table"
+            done == total -> "All done. +$earned XP earned today."
+            else -> "+$earned XP earned · +$open XP on the table"
         }
     }
 
@@ -371,6 +422,9 @@ class TodayFragment : Fragment() {
         viewModel.todayLabors.observe(viewLifecycleOwner) { labors ->
             laborAdapter.submitList(labors)
             renderLaborSummary()
+            if (labors.isNotEmpty()) {
+                viewModel.refileOldLabors(requireContext().getSharedPreferences("forge_prefs", android.content.Context.MODE_PRIVATE))
+            }
 
             // Keep home screen widgets in step with the list
             val ctx = requireContext().applicationContext
