@@ -321,19 +321,32 @@ class TodayFragment : Fragment() {
         layout.addView(com.forge.app.ui.kit.Kit.label(context, "When", bottom = 6).apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = com.forge.app.ui.kit.Kit.dp(context, 18)
         })
-        val (scroll, chips) = com.forge.app.ui.kit.Kit.chipRow(context)
+        // Two rows of two, each chip half the width, so all four show in a narrow dialog
+        val chips = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         fun drawChips() {
             chips.removeAllViews()
-            LaborTime.ALL.forEach { p ->
-                chips.addView(com.forge.app.ui.kit.Kit.chip(context, LaborTime.title(p), p == part) {
-                    part = p
-                    chosenByHand = true
-                    drawChips()
-                }.apply { id = partChipId(p) })
+            LaborTime.ALL.chunked(2).forEachIndexed { r, pair ->
+                val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                pair.forEachIndexed { i, p ->
+                    row.addView(com.forge.app.ui.kit.Kit.chip(context, LaborTime.title(p), p == part) {
+                        part = p
+                        chosenByHand = true
+                        drawChips()
+                    }.apply {
+                        id = partChipId(p)
+                        isSingleLine = true
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            marginEnd = if (i == 0) com.forge.app.ui.kit.Kit.dp(context, 8) else 0
+                        }
+                    })
+                }
+                chips.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = if (r == 0) 0 else com.forge.app.ui.kit.Kit.dp(context, 8)
+                })
             }
         }
         drawChips()
-        layout.addView(scroll)
+        layout.addView(chips)
         // A new labor's name can give its time away ("Morning prep"), until you pick one yourself
         if (labor == null) nameInput.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -345,9 +358,11 @@ class TodayFragment : Fragment() {
             }
         })
 
-        AlertDialog.Builder(context, R.style.TerminalDialogTheme)
+        // Scrolls rather than squashing the choices when the keyboard is up
+        val scroller = android.widget.ScrollView(context).apply { addView(layout) }
+        val dialog = AlertDialog.Builder(context, R.style.TerminalDialogTheme)
             .setTitle(if (labor == null) "Add labor" else "Edit labor")
-            .setView(layout)
+            .setView(scroller)
             .setPositiveButton(if (labor == null) "Add" else "Save") { _, _ ->
                 val name = nameInput.text.toString().trim()
                 val desc = descInput.text.toString().trim()
@@ -358,6 +373,9 @@ class TodayFragment : Fragment() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+        // Wide enough for the name and the four choices on a phone, not stretched across a tablet
+        val screen = resources.displayMetrics.widthPixels
+        dialog.window?.setLayout(minOf((screen * 0.9f).toInt(), com.forge.app.ui.kit.Kit.dp(context, 460)), ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     private fun partChipId(part: String) = when (part) {
