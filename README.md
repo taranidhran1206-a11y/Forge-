@@ -38,7 +38,7 @@ through your Google account.
 - [Widgets, lock screen and updates](#widgets-lock-screen-and-updates)
 - [Every device, in sync](#every-device-in-sync)
 - [Install](#install)
-- [Gemini key](#gemini-key)
+- [Keys](#keys)
 - [Version history](#version-history)
 - [Under the hood](#under-the-hood)
 
@@ -54,8 +54,11 @@ Your day as a list of **labors**, grouped into morning, afternoon and evening. T
   </tr>
 </table>
 
-- **Labors you set yourself.** Add and edit them, each with its own XP and time of day. The next one is
-  highlighted, and labors like *Deep Work Block* start a focus session straight from the list.
+- **Labors you set yourself.** Add and edit them, each with its own XP, and pick when it belongs: morning,
+  afternoon, evening or anytime (Forge guesses from the name, so *Morning stretch* lands in the morning). The next
+  one is highlighted, and labors like *Deep Work Block* start a focus session straight from the list.
+- **A light terminal touch**: your prompt over the date (`forge:~/today $`), `$ labors --today` with what you've
+  earned and what's still on the table, and `# MORNING` headings. The icons, tiles and checkboxes stay as they were.
 - **A week strip and a streak.** Every day you finish your labors keeps the flame going.
 - **Tiles** for Focus, the gym log, Fuel, Hercules' verdict, the wake-up challenge, Plan and Physique. They change to
   show what's happening: a running timer, today's workout, calories left.
@@ -122,8 +125,12 @@ A calorie and protein tracker in the style of Cal AI.
 </table>
 
 - **Snap** your plate, pick one **from the gallery**, **describe** it in words ("roti canai with dhal and teh tarik")
-  or **scan** a barcode. Hercules estimates calories, protein, carbs and fat for each item. Barcodes come from Open
-  Food Facts.
+  or **scan** a barcode. Gemini works out what's on the plate and how many grams of each.
+- **Numbers from a nutrition database.** For each item Forge looks the food up in
+  [USDA FoodData Central](https://fdc.nal.usda.gov/) and uses its calories, protein, carbs, fat and fiber for those
+  grams. Each item says where its numbers came from: **USDA**, **Open Food Facts** for barcodes, or **estimate** when
+  the database has no close match (a local dish it doesn't know, say). A match that's far off from what's on the
+  plate is thrown out rather than trusted.
 - **Fix it in words** ("it was 2 eggs, no rice") and the estimate is redone. Change the portion before you log it.
 - **Eat again** and **Quick add** for the meals you have all the time.
 - **Goals from your numbers**: body, training days and aim (lose fat, maintain, build muscle) set calories, protein,
@@ -140,8 +147,9 @@ A calorie and protein tracker in the style of Cal AI.
   </tr>
 </table>
 
-- **Coach.** A chat with Hercules, your performance coach. He's blunt and he knows your day: your labors, focus,
-  training and food. Tap a suggestion like *Can't sleep* or *Tomorrow's plan*, or ask him anything.
+- **Coach, in a terminal.** A chat with Hercules, your performance coach, laid out like a shell: `hercules>` and
+  `you>` lines, a rule for each day's session, `[day review]`-style shortcuts and a `$` prompt to ask. He's blunt and
+  he knows your day: your labors, focus, what you've eaten against your goals and your last workout.
 - **Hercules' verdict.** At the end of the day he scores it, says what went right and wrong, and gives you
   tomorrow's fixes. The score is worked out from your real numbers, so it's the same every time; he only writes the
   words around it.
@@ -152,17 +160,21 @@ A calorie and protein tracker in the style of Cal AI.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/images/rank.jpg" width="200" alt="Rank ladder"><br><sub>The rank ladder</sub></td>
-    <td align="center"><img src="docs/images/reflect.jpg" width="200" alt="Reflect"><br><sub>Evening reflection</sub></td>
+    <td align="center"><img src="docs/images/rank.jpg" width="200" alt="Rank"><br><sub>Your rank, quests and badges</sub></td>
+    <td align="center"><img src="docs/images/reflect.jpg" width="200" alt="Reflect"><br><sub>Daily reflection</sub></td>
     <td align="center"><img src="docs/images/plan.jpg" width="200" alt="Battle plan"><br><sub>Battle plan</sub></td>
   </tr>
 </table>
 
-- **Rank.** Ten ranks: Iron, Bronze, Silver, Gold, Platinum, Diamond, Titan, Mythic, Apex and Legend (27,000 XP).
-  See your XP, this week's gain, how far to the next rank, where your XP came from and your last 7 days. +XP toasts pop
-  up as you earn it.
-- **Reflect.** A prompt every evening ("What skill did you sharpen?"), a few honest lines, and Hercules' insight on
-  what you wrote. Past entries stay below.
+- **Rank, like a game.** Ten ranks: Iron, Bronze, Silver, Gold, Platinum, Diamond, Titan, Mythic, Apex and Legend
+  (27,000 XP). Your badge glows in your rank's colour over a block XP bar, with your total, this week and your streak.
+  **Daily quests** (clear your labors, reflect, focus, train, hit your protein), the **rank road** through all ten
+  ranks, **nine badges** to unlock (First blood, Spark, Week warrior, Unbroken, Deep diver, Gym rat, Fuelled,
+  Philosopher, Golden), your week as columns and where your XP came from. Quests and badges are read from what you
+  already do, so XP still comes only from the things that always gave it.
+- **Reflect.** A daily reflection: one prompt ("What skill did you sharpen?"), a few honest lines, and Hercules'
+  insight on what you wrote. Forge reminds you at the time you choose (21:30 unless you change it), skips the
+  reminder once you've written today's, and the reminder opens straight on Reflect.
 - **Plan.** Your battle plan and weekly rules, in a terminal-style card. Type a directive, or a command: `status`,
   `rules`, `add <task>`, `help`.
 
@@ -181,13 +193,21 @@ awake. Finished push-up alarms count toward Hercules' verdict.
 
 <table>
   <tr>
+    <td align="center"><img src="docs/images/widgets.jpg" width="260" alt="Forge's widgets"><br><sub>The four widgets</sub></td>
     <td align="center"><img src="docs/images/lockscreen-plan.jpg" width="200" alt="Today's plan on the lock screen"><br><sub>Today's plan on the lock screen</sub></td>
     <td align="center"><img src="docs/images/settings.jpg" width="200" alt="Settings"><br><sub>Everything in Settings</sub></td>
   </tr>
 </table>
 
-- **Home screen widgets**: Today's plan (tick labors right from the widget), your rank badge, your streak, and a mood
-  widget.
+- **Home screen widgets**, each with the Forge axe:
+  - **Today's plan**: `[x]` and `[ ]` labors you tick right on the widget, how far through the day you are, and
+    your next calendar event or next labor.
+  - **Focus timer**: start, pause and stop a session from the home screen, with the time counting down live.
+  - **Fuel ring**: calories left as a ring, with protein, carbs and fat.
+  - **Rank and streak**: your rank, level and XP bar, and your streak with the last seven days.
+  - The older **streak** and **mood** widgets are still there.
+- **Your calendar on the widget, if you want it**: Settings → Widgets → *Calendar on Today's plan* lets Forge read
+  the calendars on your phone (Google Calendar included) to show the next event. It's off until you turn it on.
 - **Today's plan on the lock screen**: how much of the day has gone and your next labors. On Android 16 it asks to be a
   Live Update (Samsung's Now Bar).
 - **Forge updates itself.** When there's a new version it downloads it, checks it, and installs it over the old one
@@ -227,18 +247,23 @@ After that, Forge updates itself. Needs Android 7.0 or newer.
 Open [the website](https://idyllic-buttercream-e7f30a.netlify.app). On a phone you can add it to your home screen,
 and in Chrome on a computer you can install it as an app.
 
-## Gemini key
+## Keys
 
-Hercules, Fuel, the verdict, Physique and Reflect's insights use Google's Gemini. **No key is in this code, the
-website or the APK.** The website and the app send their requests to a small proxy on the website
-(`netlify/functions/gemini.mjs`), and the proxy adds the key on the server.
+Hercules, Fuel, the verdict, Physique and Reflect's insights use Google's Gemini, and Fuel's numbers come from USDA
+FoodData Central. **No key is in this code, the website or the APK.** The website and the app send their requests
+to two small proxies on the website (`netlify/functions/gemini.mjs` and `netlify/functions/food.mjs`), and the
+proxies add the keys on the server.
 
-To set the key (once, and again if you ever change it):
+To set the keys (once, and again if you ever change one):
 
-1. Make a key at [Google AI Studio](https://aistudio.google.com/apikey).
-2. In Netlify, open the site, go to **Site configuration → Environment variables**, and add `GEMINI_API_KEY` with
-   your key.
+1. Make a Gemini key at [Google AI Studio](https://aistudio.google.com/apikey), and a free FoodData Central key at
+   [api.data.gov](https://api.data.gov/signup/).
+2. In Netlify, open the site, go to **Site configuration → Environment variables**, and add `GEMINI_API_KEY` and
+   `USDA_API_KEY` with your keys.
 3. Redeploy the site (**Deploys → Trigger deploy**).
+
+Without `USDA_API_KEY` the food lookup falls back to USDA's shared demo key, which only allows a few lookups an hour;
+past that, Fuel shows Gemini's own estimates, marked *estimate*.
 
 Anyone can also use their own key instead: Coach → API key on the website, or Settings → Coach API key in the app.
 That key stays on their device.
@@ -247,7 +272,8 @@ That key stays on their device.
 
 | Version | What changed |
 |---|---|
-| **2.4.10** | No key in the code any more: Gemini goes through Forge's own proxy |
+| **2.5.0** | Coach as a terminal; a terminal touch on Today; Rank like a game, with quests and badges; a daily reflection reminder; Focus, Fuel and new Today and Rank widgets with the axe; Fuel's numbers from USDA FoodData Central |
+| 2.4.10 | No key in the code any more: Gemini goes through Forge's own proxy |
 | 2.4.9 | Settings in one place, and each device's screen time always on Focus |
 | 2.4.8 | A welcome tour, and sign-in you can always find, on the phone and the website |
 | 2.4.7 | Screen time per device: a tile for each device and bars split by device |
@@ -272,6 +298,7 @@ That key stays on their device.
 | Website (`index.html`, `web/`) | Plain HTML, CSS and JavaScript modules, no build step. `classic/` is the old site, kept as it was |
 | Sync | Firebase Auth (Google) and Firestore, `users/{uid}/{table}/{doc}`, the same format on the phone and the web |
 | AI | Gemini Flash, falling back to other Flash models when one is busy, through `netlify/functions/gemini.mjs` |
+| Nutrition data | USDA FoodData Central (FNDDS, SR Legacy and Foundation foods) through `netlify/functions/food.mjs`; Open Food Facts for barcodes |
 | Exercise data | Free Exercise DB (public domain) and ExerciseDB names, see `web/data/exercises-licence.txt` |
 | Hosting | Netlify deploys the website and the proxy on every push to `main` |
 | Builds | GitHub Actions builds and tests the APK on every push. A smoke test drives it on an Android emulator and saves a screenshot of each screen (most pictures here come from those runs). Releases are signed with Forge's own key outside GitHub, so every version installs over the last |
