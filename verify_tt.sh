@@ -60,6 +60,10 @@ tap id nav_today; sleep 2
 for i in 1 2 3 4; do has id card_plan_link && break; adb shell input swipe 500 1700 500 900 300; sleep 1; done
 adb shell input swipe 500 1500 500 1100 300; sleep 1
 shot tt_02_tiles_live; alive "focus live" focuslive
+# A running countdown keeps the screen from ever going idle, which stops uiautomator finding anything: end it
+adb shell am force-stop $PKG; sleep 2
+adb shell am start -n $PKG/.SplashActivity >/dev/null; sleep 10
+for i in 1 2 3; do tap text "Wait" >/dev/null 2>&1 || break; sleep 2; done
 # Rank: no sync or app cards at the bottom
 tap id nav_progress; sleep 2
 for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 500 1800 500 500 300; sleep 1; done
