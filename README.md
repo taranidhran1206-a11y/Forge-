@@ -111,6 +111,12 @@ A full workout tracker, built on Forge's own muscle map and drawings.
   Exercise labor.
 - **Progress**: muscle recovery on the map (worked hard, recovering, ready), best lifts, history per exercise, and
   your body weight.
+- **Form check** with [Rep grader](https://taranidhran1206-a11y.github.io/rep-grader/), inside Forge: *Check my form*
+  on the Train tab, or the *Form check* chip on a squat, deadlift, bench press, overhead press, pull-up, push-up, curl
+  or row in a workout. Record a set or pick a video and every rep is counted, measured and scored with a coaching
+  overlay; the video never leaves your phone or browser. *Save to Forge* keeps the score and the first thing to fix
+  in that exercise's note (this workout's note during a workout, otherwise the pinned one, so it shows next time),
+  and on the phone the coached video saves to Movies/Forge.
 
 ## Fuel
 
