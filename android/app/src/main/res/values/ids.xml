@@ -78,4 +78,8 @@
     <item name="chip_part_afternoon" type="id" />
     <item name="chip_part_evening" type="id" />
     <item name="chip_part_anytime" type="id" />
+    <item name="btn_form_check" type="id" />
+    <item name="chip_form_check" type="id" />
+    <item name="btn_form_check_back" type="id" />
+    <item name="btn_form_check_retry" type="id" />
 </resources>
