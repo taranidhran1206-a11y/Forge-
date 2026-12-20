@@ -278,7 +278,8 @@ That key stays on their device.
 
 | Version | What changed |
 |---|---|
-| **2.5.0** | Coach as a terminal; a terminal touch on Today; Rank like a game, with quests and badges; a daily reflection reminder; Focus, Fuel and new Today and Rank widgets with the axe; Fuel's numbers from USDA FoodData Central |
+| **2.5.1** | Form check: Rep grader inside the Gym, with results saved to the exercise's note |
+| 2.5.0 | Coach as a terminal; a terminal touch on Today; Rank like a game, with quests and badges; a daily reflection reminder; Focus, Fuel and new Today and Rank widgets with the axe; Fuel's numbers from USDA FoodData Central |
 | 2.4.10 | No key in the code any more: Gemini goes through Forge's own proxy |
 | 2.4.9 | Settings in one place, and each device's screen time always on Focus |
 | 2.4.8 | A welcome tour, and sign-in you can always find, on the phone and the website |
