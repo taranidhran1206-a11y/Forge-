@@ -81,16 +81,16 @@ export function render(main, { go }) {
   section("ANYTIME", other);
   left.append(secondary("Add labor", () => laborDialog(null)));
 
-  // Shortcuts: two columns of tiles that fill with their colour when something is live (TodayTiles.kt)
+  // Shortcuts: two columns of terminal tiles that light up in their colour when something is live (TodayTiles.kt)
   const grid = h("div.shortcuts");
   right.append(grid);
   const T = {
-    focus: tile("Focus", icon("focus"), TILE.focus, () => go("focus")),
-    gym: tile("Gym log", icon("tile_gym"), TILE.gym, () => go("gym")),
-    fuel: tile("Fuel", icon("tile_fuel"), TILE.fuel, () => go("fuel")),
-    verdict: tile("Hercules' verdict", icon("tile_verdict"), TILE.verdict, () => openVerdict()),
-    plan: tile("Plan", icon("plan"), TILE.plan, () => go("plan")),
-    physique: tile("Physique", cameraIcon(), TILE.physique, async () => (await import("./physique.js")).openPhysique()),
+    focus: tile("Focus", "./focus", icon("focus"), TILE.focus, () => go("focus")),
+    gym: tile("Gym log", "./gym", icon("tile_gym"), TILE.gym, () => go("gym")),
+    fuel: tile("Fuel", "./fuel", icon("tile_fuel"), TILE.fuel, () => go("fuel")),
+    verdict: tile("Hercules' verdict", "./verdict", icon("tile_verdict"), TILE.verdict, () => openVerdict()),
+    plan: tile("Plan", "./plan", icon("plan"), TILE.plan, () => go("plan")),
+    physique: tile("Physique", "./physique", cameraIcon(), TILE.physique, async () => (await import("./physique.js")).openPhysique()),
   };
   Object.values(T).forEach((t) => grid.append(t.el));
 
@@ -126,7 +126,7 @@ export function render(main, { go }) {
   return () => { tick(); clearInterval(gymClock); };
 }
 
-/** Each tile's colour: [icon circle when idle, fill top, fill bottom] (TodayTiles.Kind). */
+/** Each tile's colour: [accent, live glow top, live glow bottom] (TodayTiles.Kind). */
 const TILE = {
   focus: ["#E53935", "#B8433F", "#8C2C29"],
   gym: ["#3FA58F", "#5E9E90", "#457F72"],
@@ -136,19 +136,21 @@ const TILE = {
   physique: ["#C153D4", "#9A5BAE", "#76438A"],
 };
 
-function tile(name, ic, [accent, top, bottom], onClick) {
+function tile(name, path, ic, [accent, top, bottom], onClick) {
   const value = h("span.value");
+  const tag = h("span.tag", path);
   const detail = h("span.detail");
   const fill = h("i");
   const barEl = h("span.tbar", fill);
   const el = h("button.shortcut", { type: "button", onclick: onClick, style: { "--accent": accent, "--top": top, "--bottom": bottom } },
-    h("span.top", h("span.circle", ic), value), h("span.name", name), detail, barEl);
+    h("span.top", h("span.circle", ic), tag, value), h("span.name", name), detail, barEl);
   return {
     el,
     show(text, val = "", live = false, fraction = null) {
       detail.textContent = text;
       value.textContent = val;
       value.hidden = !val;
+      tag.hidden = !!val;
       el.classList.toggle("live", live);
       barEl.hidden = fraction == null;
       if (fraction != null) fill.style.width = Math.max(0, Math.min(1, fraction)) * 100 + "%";
