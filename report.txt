@@ -1,0 +1,11 @@
+Success
+MISSING  text=Wait
+ALIVE    after: launch
+PASS     tiles drawn
+ALIVE    after: focus live
+MISSING  text=Wait
+PASS     Rank no longer repeats the sync and app cards
+PASS     Settings has Check for updates
+PASS     Settings has the Now Bar card
+PASS     Gym has Check my form
+ALIVE    after: form check
