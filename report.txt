@@ -1,0 +1,14 @@
+Success
+MISSING  text=Wait
+PASS     Gym has Check my form
+ALIVE    after: open Form check
+PASS     Form check screen opened
+PASS     Rep grader loaded in the app
+MISSING  text=Drop your workout video here
+PASS     the video box offers Record a set / Choose a video
+ALIVE    after: picker
+PASS     the video box works again after a cancel
+PASS     Back returns to Gym
+PASS     a squat in a workout has the Form check chip
+ALIVE    after: Form check from a workout
+PASS     it opens for Barbell Squat
