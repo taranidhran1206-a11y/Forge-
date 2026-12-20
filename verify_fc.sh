@@ -41,8 +41,6 @@ except Exception:
 PY
 }
 
-# --- Ask Gemini through Forge's proxy, the way the app does, to separate app faults from key or quota faults
-python3 - >> "$REPORT" 2>&1 <<'PY'
 
 adb logcat -c
 sleep 30
