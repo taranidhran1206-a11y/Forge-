@@ -1,8 +1,8 @@
 {
- "versionCode": 48,
- "versionName": "2.4.9",
- "apk": "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/Forge-v2.4.9.apk",
- "sha256": "654edbf12a58066c49b34d569d53ec6ad7068366c0af7d66905a1ed8115cafb3",
- "size": 33372862,
- "notes": "Settings, all in one place: tap the gear on Today. Account and sync, your devices and their screen time, the time tracker and nudges, permissions, Fuel goals, the push-up alarm, the coach key and updates.\nFocus always shows this device's screen time tile. Until your tablet syncs, the tile beside it says what to do.\nSync errors now say what's wrong in plain words."
+ "versionCode": 51,
+ "versionName": "2.5.1",
+ "apk": "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/Forge-v2.5.1.apk",
+ "sha256": "3ac3e1d5ffdd178d077b08d6217ebd259261304c377968ec2dc0e565cac50bc0",
+ "size": 33337721,
+ "notes": "Signed with Forge's new key (from 2.5.0). On 2.4.9 or older: uninstall Forge, install this, and sign in with Google to bring your data back.\nForm check: Rep grader inside the Gym. Record a set, every rep graded, Save to Forge keeps the result in the exercise's note.\nToday's tiles in a terminal style.\nRank no longer repeats the sync and app cards (they're in Settings).\nEverything from 2.5.0: terminal Coach, Rank quests and badges, daily reflection reminder, new widgets, Fuel numbers from USDA."
 }
