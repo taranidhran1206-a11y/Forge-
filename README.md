@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="docs/images/hero.jpg" alt="Forge on Android: Today, a focus session, a workout, Fuel and the rank ladder" width="100%">
+  <img src="docs/images/hero.png" alt="Forge: plan the day, protect your focus, earn your rank. On Android, tablet, web and widgets" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/taranidhran1206-a11y/Forge-/raw/updates/Forge-v2.4.9.apk"><img alt="Download the APK" src="https://img.shields.io/badge/download-v2.4.9%20APK-E53935?style=for-the-badge&logo=android&logoColor=white"></a>
+  <a href="https://github.com/taranidhran1206-a11y/Forge-/releases/latest"><img alt="Download the APK" src="https://img.shields.io/badge/download-v2.5.0%20APK-E53935?style=for-the-badge&logo=android&logoColor=white"></a>
   <a href="https://idyllic-buttercream-e7f30a.netlify.app"><img alt="Open the website" src="https://img.shields.io/badge/open-the%20website-0A0A0A?style=for-the-badge&logo=netlify&logoColor=white"></a>
   <img alt="Android 7.0 and up" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white">
   <img alt="Built with Kotlin and JavaScript" src="https://img.shields.io/badge/Kotlin%20%C2%B7%20JavaScript-7F52FF?style=for-the-badge">
@@ -234,9 +234,12 @@ awake. Finished push-up alarms count toward Hercules' verdict.
 
 **On your phone or tablet**
 
-1. Download the APK from the button at the top (the newest one is always on the
-   [updates branch](https://github.com/taranidhran1206-a11y/Forge-/tree/updates)).
+1. Download the APK from the button at the top, or from
+   [Releases](https://github.com/taranidhran1206-a11y/Forge-/releases).
 2. Open it and allow installing from this source if Android asks.
+   **Coming from 2.4.9 or older?** 2.5 is signed with a new key, so Android won't install it over the old app.
+   Uninstall Forge first, install 2.5, and sign in with Google: your labors, XP, reflections, coach chat, workouts
+   and meals come back. Settings, alarms, photos and widgets live on the phone, so set those up again.
 3. The welcome tour walks you through signing in and the permissions: notifications, usage access for the time
    tracker, showing over other apps for the nudges, and the camera for push-up and squat alarms. Skip any you don't want.
 
