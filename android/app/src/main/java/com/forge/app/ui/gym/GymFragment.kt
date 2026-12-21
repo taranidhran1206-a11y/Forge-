@@ -37,6 +37,7 @@ import com.forge.app.data.ForgeRepository
 import com.forge.app.gym.BodyWeight
 import com.forge.app.gym.Equipment
 import com.forge.app.gym.ExerciseNote
+import com.forge.app.gym.FormCheck
 import com.forge.app.gym.GymCatalogue
 import com.forge.app.gym.GymDatabase
 import com.forge.app.gym.GymSet
@@ -221,6 +222,8 @@ class GymFragment : Fragment() {
 
     private fun buildTrain(c: Context) {
         trainBox.addView(Kit.primary(c, "Start empty workout") { startWorkout(null) }.apply { id = R.id.btn_start_workout })
+        // Rep grader inside Forge: film a set, every rep gets graded
+        trainBox.addView(Kit.secondary(c, "Check my form") { FormCheckActivity.open(c) }.apply { id = R.id.btn_form_check })
         val (stats, values) = Kit.statsCard(c, "0" to "This week", "0" to "Sets", "–" to "Last trained")
         weekStats = values
         trainBox.addView(stats)
@@ -760,6 +763,11 @@ class GymFragment : Fragment() {
             tools.addView(Kit.chip(c, "Plates", false) {
                 GymKit.plateCalculator(c, list.maxOfOrNull { it.weightKg } ?: 0.0)
             }.apply { id = R.id.chip_plates })
+        }
+        if (FormCheck.keyFor(name) != null) {
+            tools.addView(Kit.chip(c, "Form check", false) {
+                FormCheckActivity.open(c, name, workout?.id)
+            }.apply { id = R.id.chip_form_check; contentDescription = "Form check for $name" })
         }
         card.addView(tools)
 

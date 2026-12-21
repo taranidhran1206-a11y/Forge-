@@ -233,6 +233,10 @@ interface GymDao {
     @Query("SELECT * FROM gym_sets WHERE exercise = :exercise AND done = 1 ORDER BY timestamp DESC LIMIT 1")
     suspend fun lastSet(exercise: String): GymSet?
 
+    /** Exercises you've logged, most recently trained first. */
+    @Query("SELECT exercise FROM gym_sets WHERE done = 1 GROUP BY exercise ORDER BY MAX(timestamp) DESC LIMIT :limit")
+    suspend fun recentExerciseNames(limit: Int): List<String>
+
     /** The sets from the most recent finished workout that had this exercise. */
     @Query(
         """SELECT * FROM gym_sets WHERE exercise = :exercise AND done = 1 AND workoutId = (

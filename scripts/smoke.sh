@@ -508,13 +508,18 @@ for i in 1 2 3 4; do has text "Sign in with Google" && break; adb shell input sw
 shot 12_rank_sync
 has text "Sign in with Google" && note "PASS     the sync card offers Google sign-in" || note "FAIL     no sync card on Rank"
 tap text "Sign in with Google" && { sleep 6; shot 12b_sign_in; alive "tap Google sign-in" signin; adb shell input keyevent KEYCODE_BACK; sleep 2; }
-# --- Updates and the Now Bar card on Rank
+# --- Updates and the Now Bar card: in Settings only (Rank no longer repeats them)
 tap id nav_progress; sleep 2
-for i in 1 2 3 4 5 6; do has id btn_check_update && break; adb shell input swipe 500 1800 500 500 300; sleep 1; done
-shot 12c_rank_app
+for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 500 1800 500 500 300; sleep 1; done
+if has id btn_check_update || has text "Sync across devices"; then note "FAIL     Rank still shows the sync and app cards"; else note "PASS     Rank no longer repeats the sync and app cards"; fi
+tap id nav_today; sleep 2
+adb shell input swipe 500 600 500 1800 300; sleep 1
+tap id btn_settings; sleep 2
+for i in 1 2 3 4 5 6 7 8 9 10; do has id btn_check_update && break; adb shell input swipe 500 1800 500 500 300; sleep 1; done
+shot 12c_settings_app
 # The Now Bar line sits just under Check for updates: nudge down to it, then back so the button is on screen
 for i in 1 2 3; do has text "Lock screen Now Bar" && break; adb shell input swipe 500 1500 500 1150 300; sleep 1; done
-if has text "Lock screen Now Bar"; then note "PASS     Rank explains how to get Forge into the Now Bar"; else note "FAIL     no Now Bar card"; fi
+if has text "Lock screen Now Bar"; then note "PASS     Settings explains how to get Forge into the Now Bar"; else note "FAIL     no Now Bar card"; fi
 for i in 1 2 3; do has id btn_check_update && break; adb shell input swipe 500 1150 500 1500 300; sleep 1; done
 tap id btn_check_update; sleep 6; shot 12d_update_checked; alive "check for updates" updatecheck
 st=$(text_of tv_update_status); if [ -n "$st" ]; then note "PASS     update check: $st"; else note "FAIL     no update status"; fi
@@ -546,6 +551,7 @@ PY
   adb shell am start -n $PKG/.SplashActivity >/dev/null; sleep 8
 else
   note "INFO     no published release with latest.json yet; skipped the install hand-off"
+  adb shell input keyevent KEYCODE_BACK; sleep 1
 fi
 tap id nav_today; sleep 1
 adb shell input swipe 500 1800 500 500 300; sleep 1; shot 12_today_lower

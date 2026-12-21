@@ -181,4 +181,41 @@ class LogicTest {
         // Bigger text, fewer lines
         assertEquals(2, com.forge.app.widget.TodayPlanWidget.rowsFor(200, 1.3f))
     }
+
+    @Test
+    fun formCheckMatchesForgeExercisesToRepGrader() {
+        val k = com.forge.app.gym.FormCheck::keyFor
+        assertEquals("squat", k("Barbell Squat"))
+        assertEquals("squat", k("Front Barbell Squat"))
+        assertEquals(null, k("Jump Squat"))
+        assertEquals("bench", k("Barbell Bench Press - Medium Grip"))
+        assertEquals("press", k("Standing Military Press"))
+        assertEquals("press", k("Dumbbell Standing Overhead Press"))
+        assertEquals("pushup", k("Pushups"))
+        assertEquals("pullup", k("Pullups"))
+        assertEquals("pullup", k("Pull Up (neutral Grip)"))
+        assertEquals(null, k("Band Assisted Pull-Up"))
+        assertEquals("curl", k("Dumbbell Bicep Curl"))
+        assertEquals(null, k("Lying Leg Curls"))
+        assertEquals("row", k("Bent Over Barbell Row"))
+        assertEquals(null, k("Upright Barbell Row"))
+        assertEquals("deadlift", k("Barbell Deadlift"))
+        assertEquals(null, k("Dumbbell Flyes"))
+    }
+
+    @Test
+    fun formCheckResultBecomesOneNoteLine() {
+        val json = """{"type":"repgrader:result","v":1,"ex":"squat","name":"Squat","reps":8,"score":82,"grade":"Solid form",
+            "fixes":[{"label":"Knees cave in","cue":"Push the knees out","flag":3,"total":8}],"passed":[],"scores":[80,84],"summary":"x"}"""
+        val r = com.forge.app.gym.FormCheck.parse(json)!!
+        assertEquals(8, r.reps)
+        val line = com.forge.app.gym.FormCheck.noteLine(r, java.time.LocalDate.of(2026, 12, 20))
+        assertEquals("Form check 20 Dec · 8 reps · 82/100 Solid form · fix: Knees cave in", line)
+        // An older form check line is replaced; the rest of the note stays
+        val merged = com.forge.app.gym.FormCheck.merge("Seat on 4\nForm check 1 Dec · 5 reps · 60/100 D · fix: x", line)
+        assertEquals("Seat on 4\n$line", merged)
+        assertEquals(line, com.forge.app.gym.FormCheck.merge(null, line))
+        assertEquals(null, com.forge.app.gym.FormCheck.parse("""{"type":"other"}"""))
+        assertEquals(null, com.forge.app.gym.FormCheck.parse("not json"))
+    }
 }

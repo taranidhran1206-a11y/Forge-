@@ -62,8 +62,7 @@ class ProgressFragment : Fragment() {
             binding.flRankBar.addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
         observeViewModel()
-        com.forge.app.sync.AccountUi.bind(this, binding.tvAccountLabel, binding.cardAccount)
-        com.forge.app.update.AppCard.bind(this, binding.tvAppLabel, binding.cardApp)
+        // Sign-in, sync, updates and the Now Bar live in Settings
     }
 
     /** Side by side in landscape and on tablets, stacked on a phone in portrait. */

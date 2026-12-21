@@ -10,6 +10,7 @@ import { setsOf, setOrder, finishedSets, historyOf, lastSession, saveNote, showE
 import { openRoutine, routines, routineItems, seedStarters } from "./routine.js";
 import { reportData, showReport, heatOf } from "./report.js";
 import { spark } from "./charts.js";
+import { keyFor as formCheckKey, openFormCheck } from "../formcheck.js";
 
 export const tables = ["workouts", "gym_sets", "routines", "routine_items", "body_weights", "exercise_notes"];
 
@@ -64,6 +65,8 @@ function daysAgo(t) {
 
 function trainTab(page, seeAll) {
   page.append(primary("Start empty workout", () => startWorkout(null)));
+  // Rep grader inside Forge: film a set, every rep gets graded
+  page.append(secondary("Check my form", () => openFormCheck()));
   const recent = summaries();
   const now = new Date();
   const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)).getTime();
@@ -360,7 +363,8 @@ function exerciseCard(w, allSets, name, tag, tagColour) {
   const kind = D.equipmentOf(ex?.equipment || "", name).key;
   c.append(h("div.chips", { style: { marginBottom: "8px" } },
     chip(rest === 0 ? "Rest off" : `Rest ${D.mmss(rest)}`, false, () => pickRest(name)),
-    ["barbell", "smith", "ezbar", "trapbar"].includes(kind) ? chip("Plates", false, () => plateCalculator(Math.max(0, ...list.map((s) => s.weightKg)))) : null));
+    ["barbell", "smith", "ezbar", "trapbar"].includes(kind) ? chip("Plates", false, () => plateCalculator(Math.max(0, ...list.map((s) => s.weightKg)))) : null,
+    formCheckKey(name) ? chip("Form check", false, () => openFormCheck(name, w.id)) : null));
 
   c.append(h("div.set-head", ["Set", "Previous", "Kg", "Reps", "RPE", ""].map((t) => label(t))));
   let n = 0;

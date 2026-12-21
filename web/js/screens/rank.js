@@ -101,18 +101,7 @@ export function render(main) {
     right.append(card([...byCat.entries()].map(([cat, m]) => barRow(nice(cat, CATEGORY), m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`, m / Math.max(1, sum), "#FF5252"))));
   }
 
-  right.append(label("Sync with your phone"));
-  const account = card();
-  right.append(account);
-  const stop = Sync.watch(() => drawAccount(account));
-  drawAccount(account);
-
-  right.append(label("This website"));
-  right.append(card(
-    h("div.body", "Forge on the web keeps everything in this browser and, once you sign in, in step with the Forge app on your phone."),
-    h("div.sub", { style: { marginTop: "8px" } }, "Install it from your browser menu (Install app or Add to Home screen) to open it like an app."),
-    oldDataButton()));
-  return stop;
+  // Sign-in, sync and this website live in the account sheet (Today's account button), not here
 }
 
 /** What the quests and badges are worked out from (Achievements.facts). */
@@ -160,6 +149,10 @@ export function openAccount() {
   const sh = sheet("Account", "Sync across devices");
   const box = card();
   sh.page.append(box, sub("Signed in, Forge keeps your plan, focus, screen time, workouts, meals and rank the same on your phone, tablet and here. Photos stay on the device that took them.", "#555"));
+  sh.page.append(label("This website"), card(
+    h("div.body", "Forge on the web keeps everything in this browser and, once you sign in, in step with the Forge app on your phone."),
+    h("div.sub", { style: { marginTop: "8px" } }, "Install it from your browser menu (Install app or Add to Home screen) to open it like an app."),
+    oldDataButton()));
   const stop = Sync.watch(() => drawAccount(box));
   const el = sh.el;
   const obs = new MutationObserver(() => { if (!el.isConnected) { stop(); obs.disconnect(); } });

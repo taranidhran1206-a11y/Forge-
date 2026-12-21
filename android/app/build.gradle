@@ -18,8 +18,8 @@ android {
         applicationId "com.forge.app"
         minSdk 24
         targetSdk 34
-        versionCode 50
-        versionName "2.5.0"
+        versionCode 51
+        versionName "2.5.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField "String", "FIREBASE_PROJECT_ID", "\"${firebase.getProperty('projectId', '')}\""
