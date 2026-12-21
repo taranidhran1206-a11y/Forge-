@@ -1,6 +1,9 @@
 [build]
-  publish = "."
-  command = "echo done"
+  # The site is plain files in the repo root. Since Dec 2026 Netlify's deploy step looks for a 'dist' folder
+  # whatever publish says here (likely the old Vite setting on the site), so the build copies the site into
+  # dist and publishes that.
+  publish = "dist"
+  command = "rm -rf dist && mkdir dist && tar --exclude=./dist --exclude=./.git --exclude=./android --exclude=./netlify --exclude=./scripts -cf - . | tar -xf - -C dist && ls dist"
 
 [build.environment]
   SECRETS_SCAN_ENABLED = "false"
