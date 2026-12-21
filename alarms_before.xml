@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="bedtime_on" value="true" />
+    <string name="alarms">[{&quot;id&quot;:1,&quot;hour&quot;:6,&quot;minute&quot;:30,&quot;days&quot;:[2,3,4,5,6],&quot;enabled&quot;:true,&quot;challenge&quot;:&quot;pushups&quot;,&quot;reps&quot;:15,&quot;label&quot;:&quot;&quot;,&quot;sound&quot;:&quot;&quot;,&quot;soundName&quot;:&quot;&quot;,&quot;volume&quot;:85,&quot;rampSec&quot;:30,&quot;vibrate&quot;:true,&quot;snoozeMin&quot;:0,&quot;snoozeMax&quot;:2,&quot;awakeMin&quot;:0,&quot;code&quot;:&quot;&quot;,&quot;codeLabel&quot;:&quot;&quot;}]</string>
+    <int name="sleep_min" value="480" />
+    <int name="wind_down_min" value="30" />
+</map>

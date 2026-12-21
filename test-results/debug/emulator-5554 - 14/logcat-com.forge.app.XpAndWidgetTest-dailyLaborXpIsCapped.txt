@@ -1,0 +1,5 @@
+12-21 02:35:52.222 18173 18200 I TestRunner: started: dailyLaborXpIsCapped(com.forge.app.XpAndWidgetTest)
+12-21 02:35:52.419  1640  1980 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-21 02:35:52.420  1640  1980 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-21 02:35:52.437   834   894 D EGL_emulation: app_time_stats: avg=416.49ms min=39.21ms max=1009.70ms count=3
+12-21 02:35:52.557 18173 18200 I TestRunner: finished: dailyLaborXpIsCapped(com.forge.app.XpAndWidgetTest)

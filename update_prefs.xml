@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<map>
+<string name="latest">{&quot;versionCode&quot;: 99, &quot;versionName&quot;: &quot;9.9-test&quot;, &quot;apk&quot;: &quot;https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/Forge-v2.5.1.apk&quot;, &quot;sha256&quot;: &quot;3ac3e1d5ffdd178d077b08d6217ebd259261304c377968ec2dc0e565cac50bc0&quot;, &quot;size&quot;: 33337721, &quot;notes&quot;: &quot;Signed with Forge&#x27;s new key (from 2.5.0). On 2.4.9 or older: uninstall Forge, install this, and sign in with Google to bring your data back.\nForm check: Rep grader inside the Gym. Record a set, every rep graded, Save to Forge keeps the result in the exercise&#x27;s note.\nToday&#x27;s tiles in a terminal style.\nRank no longer repeats the sync and app cards (they&#x27;re in Settings).\nEverything from 2.5.0: terminal Coach, Rank quests and badges, daily reflection reminder, new widgets, Fuel numbers from USDA.&quot;}</string>
+<long name="checked_at" value="1797820381292" />
+</map>

@@ -1,0 +1,2 @@
+12-21 02:35:42.696 18173 18200 I TestRunner: started: rankWidgetInflates(com.forge.app.DeviceTest)
+12-21 02:35:42.724 18173 18200 I TestRunner: finished: rankWidgetInflates(com.forge.app.DeviceTest)

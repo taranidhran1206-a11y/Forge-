@@ -1,0 +1,2 @@
+12-21 02:35:43.195 18173 18200 I TestRunner: started: fuelWidgetInflatesWithAndWithoutAGoal(com.forge.app.DeviceTest)
+12-21 02:35:43.229 18173 18200 I TestRunner: finished: fuelWidgetInflatesWithAndWithoutAGoal(com.forge.app.DeviceTest)

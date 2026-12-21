@@ -1,0 +1,2 @@
+12-21 02:35:52.559 18173 18200 I TestRunner: started: ranksArePacedForMonths(com.forge.app.XpAndWidgetTest)
+12-21 02:35:52.561 18173 18200 I TestRunner: finished: ranksArePacedForMonths(com.forge.app.XpAndWidgetTest)

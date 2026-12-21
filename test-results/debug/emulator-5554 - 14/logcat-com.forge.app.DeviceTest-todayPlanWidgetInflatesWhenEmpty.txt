@@ -1,0 +1,2 @@
+12-21 02:35:42.983 18173 18200 I TestRunner: started: todayPlanWidgetInflatesWhenEmpty(com.forge.app.DeviceTest)
+12-21 02:35:43.020 18173 18200 I TestRunner: finished: todayPlanWidgetInflatesWhenEmpty(com.forge.app.DeviceTest)

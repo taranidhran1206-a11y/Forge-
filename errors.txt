@@ -1,0 +1,21 @@
+12-21 02:17:01.753  5916  5916 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@com.forge.app>
+12-21 02:17:32.502  5916  5916 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@com.forge.app>
+12-21 02:18:06.756  5916  5916 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@com.forge.app>
+12-21 02:18:24.995  5916  5916 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@com.forge.app>
+12-21 02:18:41.423  5916  5916 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::1@0@com.forge.app>
+12-21 02:19:59.864  5916  5916 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@com.forge.app>
+12-21 02:22:18.084  5916  5916 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@com.forge.app>
+12-21 02:23:39.464  5916  5916 E ForgeVerdict: Hercules couldn't judge the day: error 401
+12-21 02:25:39.326  5916  5916 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@com.forge.app>
+12-21 02:25:54.078  5916  5916 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::1@0@com.forge.app>
+12-21 02:27:22.920 15152 15509 E BufferQueueProducer: [SurfaceView[com.forge.app/com.forge.app.alarm.AlarmActivity]#3(BLAST Consumer)3](id:3b3000000005,api:4,p:453,c:15152) queueBuffer: BufferQueue has been abandoned
+12-21 02:27:22.949 15152 15509 E BufferQueueProducer: [SurfaceView[com.forge.app/com.forge.app.alarm.AlarmActivity]#3(BLAST Consumer)3](id:3b3000000005,api:4,p:453,c:15152) queueBuffer: BufferQueue has been abandoned
+12-21 02:27:23.012 15152 15176 E BufferQueueProducer: [SurfaceView[com.forge.app/com.forge.app.alarm.AlarmActivity]#3(BLAST Consumer)3](id:3b3000000005,api:4,p:453,c:15152) queueBuffer: BufferQueue has been abandoned
+12-21 02:27:23.036 15152 15175 E BufferQueueProducer: [SurfaceView[com.forge.app/com.forge.app.alarm.AlarmActivity]#3(BLAST Consumer)3](id:3b3000000005,api:4,p:453,c:15152) queueBuffer: BufferQueue has been abandoned
+12-21 02:27:23.088 15152 15324 E BufferQueueProducer: [SurfaceView[com.forge.app/com.forge.app.alarm.AlarmActivity]#3(BLAST Consumer)3](id:3b3000000005,api:4,p:453,c:15152) cancelBuffer: BufferQueue has been abandoned
+12-21 02:27:23.099 15152 15324 E BufferQueueProducer: [SurfaceView[com.forge.app/com.forge.app.alarm.AlarmActivity]#3(BLAST Consumer)3](id:3b3000000005,api:4,p:453,c:15152) cancelBuffer: BufferQueue has been abandoned
+12-21 02:27:41.629 15152 15152 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@com.forge.app>
+12-21 02:28:41.181 15152 15152 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::1@0@com.forge.app>
+12-21 02:29:06.616 15152 15152 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@0@com.forge.app>
+12-21 02:30:20.200 15152 15152 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::1@0@com.forge.app>
+12-21 02:30:36.503 15152 15152 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::1@0@com.forge.app>

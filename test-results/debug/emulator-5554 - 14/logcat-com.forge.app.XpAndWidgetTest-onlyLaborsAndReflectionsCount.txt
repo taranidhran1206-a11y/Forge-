@@ -1,0 +1,2 @@
+12-21 02:35:53.094 18173 18200 I TestRunner: started: onlyLaborsAndReflectionsCount(com.forge.app.XpAndWidgetTest)
+12-21 02:35:53.103 18173 18200 I TestRunner: finished: onlyLaborsAndReflectionsCount(com.forge.app.XpAndWidgetTest)

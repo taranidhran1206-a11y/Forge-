@@ -1,0 +1,5 @@
+12-21 02:35:42.795 18173 18200 I TestRunner: started: renderWidgetsForScreenshots(com.forge.app.DeviceTest)
+12-21 02:35:42.846  1640  1980 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-21 02:35:42.846  1640  1980 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-21 02:35:42.855   834   894 D EGL_emulation: app_time_stats: avg=1304.27ms min=225.51ms max=2383.03ms count=2
+12-21 02:35:42.981 18173 18200 I TestRunner: finished: renderWidgetsForScreenshots(com.forge.app.DeviceTest)

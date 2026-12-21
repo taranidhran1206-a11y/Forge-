@@ -1,0 +1,2 @@
+12-21 02:35:43.023 18173 18200 I TestRunner: started: widgetTapTicksAndUnticksALabor(com.forge.app.DeviceTest)
+12-21 02:35:43.070 18173 18200 I TestRunner: finished: widgetTapTicksAndUnticksALabor(com.forge.app.DeviceTest)

@@ -1,0 +1,2 @@
+12-21 02:35:42.753 18173 18200 I TestRunner: started: focusWidgetInflatesIdleRunningAndPaused(com.forge.app.DeviceTest)
+12-21 02:35:42.794 18173 18200 I TestRunner: finished: focusWidgetInflatesIdleRunningAndPaused(com.forge.app.DeviceTest)

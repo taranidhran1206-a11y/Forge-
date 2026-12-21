@@ -1,0 +1,2 @@
+12-21 02:35:43.231 18173 18200 I TestRunner: started: gymLogFromVersionOneSurvives(com.forge.app.MigrationTest)
+12-21 02:35:43.364 18173 18200 I TestRunner: finished: gymLogFromVersionOneSurvives(com.forge.app.MigrationTest)

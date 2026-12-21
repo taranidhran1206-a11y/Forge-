@@ -1,0 +1,90 @@
+12-21 02:35:43.385 18173 18200 I TestRunner: started: roundTrip(com.forge.app.SyncTest)
+12-21 02:35:43.387  1640  1830 I AiAiEcho: Predicting[0]:
+12-21 02:35:43.387  1640  1830 I AiAiEcho: EchoTargets:
+12-21 02:35:43.387  1640  1830 I AiAiEcho: Filtered by AiAi flag check:
+12-21 02:35:43.388  1640  1830 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-21 02:35:43.388  1640  1830 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-21 02:35:43.399 18173 18200 D TrafficStats: tagSocket(108) with statsTag=0xffffffff, statsUid=-1
+12-21 02:35:43.402   834   834 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-21 02:35:43.403  1640  1830 I AiAiEcho: Predicting[0]:
+12-21 02:35:43.403  1640  1830 I AiAiEcho: EchoTargets:
+12-21 02:35:43.403  1640  1830 I AiAiEcho: Filtered by AiAi flag check:
+12-21 02:35:43.405  1640  1830 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:
+12-21 02:35:43.406  1640  1830 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-21 02:35:43.408 18173 18200 D TrafficStats: tagSocket(108) with statsTag=0xffffffff, statsUid=-1
+12-21 02:35:43.414   834   956 V WallpaperService: Setting wallpaper dimming: 0
+12-21 02:35:43.416   834   834 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-21 02:35:43.420 18173 18200 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10192; state: ENABLED
+12-21 02:35:43.431   834   834 D Tonal   : Tonal Palette - index: 4. Main color: ff343e65
+12-21 02:35:43.431   834   834 D Tonal   : Colors: ff0b0c16, ff141627, ff1d2138, ff272d4c, ff343e65, ff41477e, ff4e5597, ff8184a4, ff898cc3, ff9e9ecd, ffb7b6d9, ffd9d7eb, ffefeef7
+12-21 02:35:43.431   834   834 D Tonal   : Gradients:
+12-21 02:35:43.431   834   834 D Tonal   : 	Normal GradientColors(ff343e65, ff343e65)
+12-21 02:35:43.431   834   834 D Tonal   : 	Dark GradientColors(ff272d4c, ff272d4c)
+12-21 02:35:43.431   834   834 D Tonal   : 	Extra dark: GradientColors(ff1d2138, ff1d2138)
+12-21 02:35:43.435 18173 18200 I FirebaseApp: Device unlocked: initializing all Firebase APIs for app forge-test
+12-21 02:35:43.449   834   894 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-21 02:35:43.455 18173 18200 D CompatibilityChangeReporter: Compat change id reported: 3400644; UID 10192; state: ENABLED
+12-21 02:35:43.521   834   834 D TileServices: Couldn't find tile for ComponentInfo{com.google.android.apps.wellbeing/com.google.android.apps.wellbeing.screen.ui.GrayscaleTileService}(0)
+12-21 02:35:43.524 18173 18225 W System  : Ignoring header X-Firebase-Locale because its value was null.
+12-21 02:35:43.533 18173 18225 D TrafficStats: tagSocket(110) with statsTag=0xffffffff, statsUid=-1
+12-21 02:35:43.541   834   956 V WallpaperService: Setting wallpaper dimming: 0
+12-21 02:35:43.544   834   834 D Tonal   : Tonal Palette - index: 4. Main color: ff343e65
+12-21 02:35:43.544   834   834 D Tonal   : Colors: ff0b0c16, ff141627, ff1d2138, ff272d4c, ff343e65, ff41477e, ff4e5597, ff8184a4, ff898cc3, ff9e9ecd, ffb7b6d9, ffd9d7eb, ffefeef7
+12-21 02:35:43.544   834   834 D Tonal   : Gradients:
+12-21 02:35:43.544   834   834 D Tonal   : 	Normal GradientColors(ff343e65, ff343e65)
+12-21 02:35:43.544   834   834 D Tonal   : 	Dark GradientColors(ff272d4c, ff272d4c)
+12-21 02:35:43.544   834   834 D Tonal   : 	Extra dark: GradientColors(ff1d2138, ff1d2138)
+12-21 02:35:44.038 18173 18225 W System  : Ignoring header X-Firebase-Locale because its value was null.
+12-21 02:35:44.059 18173 18225 D FirebaseAuth: Notifying id token listeners about user ( crjlh0HpNYYsZyz1tu3jBXzpHJhC ).
+12-21 02:35:44.059 18173 18225 D FirebaseAuth: Notifying auth state listeners about user ( crjlh0HpNYYsZyz1tu3jBXzpHJhC ).
+12-21 02:35:44.099   518  1410 D ConnectivityService: requestNetwork for uid/pid:10192/18173 activeRequest: null callbackRequest: 168 [NetworkRequest [ REQUEST id=169, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.forge.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-21 02:35:44.100   518   764 D ConnectivityService: NetReassign [169 : null → 100] [c 0] [a 1] [i 0]
+12-21 02:35:44.101   518   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=169, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.forge.app UnderlyingNetworks: Null] ]
+12-21 02:35:44.101   518   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=169, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.forge.app UnderlyingNetworks: Null] ]
+12-21 02:35:44.101   518   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=169, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.forge.app UnderlyingNetworks: Null] ]
+12-21 02:35:44.101   518   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=169, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.forge.app UnderlyingNetworks: Null] ]
+12-21 02:35:44.116 18173 18231 W DynamiteModule: Local module descriptor class for com.google.android.gms.providerinstaller.dynamite not found.
+12-21 02:35:44.123  5524  5594 W ProviderHelper: Unknown dynamite feature providerinstaller.dynamite
+12-21 02:35:44.128 18173 18231 I DynamiteModule: Considering local module com.google.android.gms.providerinstaller.dynamite:0 and remote module com.google.android.gms.providerinstaller.dynamite:0
+12-21 02:35:44.129 18173 18231 W ProviderInstaller: Failed to load providerinstaller module: No acceptable module com.google.android.gms.providerinstaller.dynamite found. Local version is 0 and remote version is 0.
+12-21 02:35:44.145 18173 18231 D nativeloader: Configuring clns-9 for other apk /system/framework/org.apache.http.legacy.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-21 02:35:44.168 18173 18231 D nativeloader: Configuring clns-10 for other apk /system/framework/com.android.media.remotedisplay.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-21 02:35:44.177 18173 18231 D nativeloader: Configuring clns-11 for other apk /system/framework/com.android.location.provider.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-21 02:35:44.181 18173 18231 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-21 02:35:44.181 18173 18231 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-21 02:35:44.188 18173 18231 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-21 02:35:44.188 18173 18231 D nativeloader: Configuring product-clns-12 for unbundled product apk /product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk. target_sdk_version=33, uses_libraries=, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64:/product/lib64:/system/product/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms:/product/lib64:/system/product/lib64
+12-21 02:35:44.190 18173 18231 D nativeloader: InitVndkspLibrariesProduct: android.hardware.common-V2-ndk.so:android.hardware.common.fmq-V1-ndk.so:android.hardware.graphics.allocator-V2-ndk.so:android.hardware.graphics.common-V4-ndk.so:android.hardware.graphics.common@1.0.so:android.hardware.graphics.common@1.1.so:android.hardware.graphics.common@1.2.so:android.hardware.graphics.composer3-V1-ndk.so:android.hardware.graphics.mapper@2.0.so:android.hardware.graphics.mapper@2.1.so:android.hardware.graphics.mapper@3.0.so:android.hardware.graphics.mapper@4.0.so:android.hardware.renderscript@1.0.so:android.hidl.memory.token@1.0.so:android.hidl.memory@1.0-impl.so:android.hidl.memory@1.0.so:android.hidl.safe_union@1.0.so:libRSCpuRef.so:libRSDriver.so:libRS_internal.so:libbase.so:libbcinfo.so:libblas.so:libc++.so:libcompiler_rt.so:libcutils.so:libdmabufheap.so:libgralloctypes.so:libhardware.so:libhidlbase.so:libhidlmemory.so:libion.so:libjsoncpp.so:liblzma.so:libprocessgroup.so:libunwindstack.so:libutils.so:libutilscallstack.so:libz.so
+12-21 02:35:44.204 18173 18231 V NativeCrypto: Registering com/google/android/gms/org/conscrypt/NativeCrypto's 295 native methods...
+12-21 02:35:44.214 18173 18231 W com.forge.app: Accessing hidden method Ljava/security/spec/ECParameterSpec;->getCurveName()Ljava/lang/String; (unsupported, reflection, allowed)
+12-21 02:35:44.247 18173 18231 I ProviderInstaller: Installed default security provider GmsCore_OpenSSL
+12-21 02:35:44.272   518  1410 D ConnectivityService: requestNetwork for uid/pid:10192/18173 activeRequest: null callbackRequest: 170 [NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.forge.app UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-21 02:35:44.273   518   764 D ConnectivityService: NetReassign [171 : null → 100] [c 0] [a 1] [i 0]
+12-21 02:35:44.274   518   757 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.forge.app UnderlyingNetworks: Null] ]
+12-21 02:35:44.274   518   757 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.forge.app UnderlyingNetworks: Null] ]
+12-21 02:35:44.274   518   757 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.forge.app UnderlyingNetworks: Null] ]
+12-21 02:35:44.274   518   757 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10192 RequestorUid: 10192 RequestorPkg: com.forge.app UnderlyingNetworks: Null] ]
+12-21 02:35:44.288 18173 18238 D TrafficStats: tagSocket(125) with statsTag=0xffffffff, statsUid=-1
+12-21 02:35:45.111 18023 18028 I AidlLazyServiceRegistrar: Process has 0 (of 1 available) client(s) in use after notification artd has clients: 0
+12-21 02:35:45.111 18023 18028 I AidlLazyServiceRegistrar: Trying to shut down the service. No clients in use for any service in process.
+12-21 02:35:45.116 18023 18028 I AidlLazyServiceRegistrar: Unregistered all clients and exiting
+12-21 02:35:46.002   834   834 D StatusBarIconController: ignoring old pipeline callback because the new wifi icon is enabled
+12-21 02:35:47.371   834   834 D StatusBarIconController: ignoring old pipeline callbacks, because the new mobile icons are enabled
+12-21 02:35:47.409 18173 18180 I com.forge.app: Compiler allocated 5596KB to compile java.lang.Object com.forge.app.sync.SyncEngine$sync$2$1.invokeSuspend(java.lang.Object)
+12-21 02:35:48.104  1027  1257 D BtGatt.ScanManager: uid 10131 isForeground true scanMode -1
+12-21 02:35:48.105  1027  1257 D BtGatt.ScanManager: uid 10131 isForeground true scanMode -1
+12-21 02:35:48.458 18173 18246 D ProfileInstaller: Installing profile for com.forge.app
+12-21 02:35:48.529  5524 18099 W ctxmgr  : [PendingIntentCompat] Timed out delivering to pendingIntent=PendingIntent{cfe1300: android.os.BinderProxy@1c5e9c}, package=com.google.android.apps.wellbeing, permission=null [CONTEXT service_id=47 ]
+12-21 02:35:48.530  5524 18099 W ctxmgr  : [WorkManager] Long workInfo: pkg=com.google.android.gms, lbl=DispatcherDeliver, start=2026-12-21 02:35:43.527+0000, stop=2026-12-21 02:35:48.530+0000, durtn=5003ms [CONTEXT service_id=47 ]
+12-21 02:35:48.538   834   834 D TileServices: Couldn't find tile for ComponentInfo{com.google.android.apps.wellbeing/com.google.android.apps.wellbeing.screen.ui.GrayscaleTileService}(0)
+12-21 02:35:48.770  1640  1980 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-21 02:35:48.770  1640  1980 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-21 02:35:48.790   834   894 D EGL_emulation: app_time_stats: avg=1478.19ms min=3.57ms max=5563.49ms count=4
+12-21 02:35:48.999   834   890 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
+12-21 02:35:49.009   834   890 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
+12-21 02:35:51.176  1640  1980 W AiAiEcho: LyftNotificationParser Ridesharing ETA not enabled
+12-21 02:35:51.176  1640  1980 W AiAiEcho: SmartspaceNotificationPredictor no parser can handle this notification or notification is invalid
+12-21 02:35:51.187   834   894 D EGL_emulation: app_time_stats: avg=798.95ms min=46.73ms max=2152.42ms count=3
+12-21 02:35:51.403   834   890 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
+12-21 02:35:51.403   834   890 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
+12-21 02:35:52.220 18173 18200 I TestRunner: finished: roundTrip(com.forge.app.SyncTest)

@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <int name="todayDone" value="3" />
+    <string name="rank_name">IRON</string>
+    <int name="total_xp" value="75" />
+    <int name="fuel_goal" value="2810" />
+    <int name="fuel_meals" value="0" />
+    <string name="focus_label"></string>
+    <int name="fuel_protein_goal" value="117" />
+    <long name="focus_end_elapsed" value="0" />
+    <long name="focus_remaining_ms" value="0" />
+    <boolean name="focus_running" value="false" />
+    <int name="fuel_carbs" value="0" />
+    <int name="fuel_eaten" value="0" />
+    <boolean name="focus_active" value="false" />
+    <int name="focus_total" value="0" />
+    <int name="streak" value="1" />
+    <string name="fuel_date">2026-12-21</string>
+    <int name="todayTotal" value="10" />
+    <string name="labors_json">[{&quot;id&quot;:1,&quot;name&quot;:&quot;Morning Brief&quot;,&quot;done&quot;:false},{&quot;id&quot;:2,&quot;name&quot;:&quot;Meditate&quot;,&quot;done&quot;:true},{&quot;id&quot;:3,&quot;name&quot;:&quot;Exercise&quot;,&quot;done&quot;:true},{&quot;id&quot;:4,&quot;name&quot;:&quot;Deep Work Block&quot;,&quot;done&quot;:true},{&quot;id&quot;:5,&quot;name&quot;:&quot;Learn&quot;,&quot;done&quot;:false},{&quot;id&quot;:6,&quot;name&quot;:&quot;Admin&quot;,&quot;done&quot;:false},{&quot;id&quot;:7,&quot;name&quot;:&quot;Evening Reflection&quot;,&quot;done&quot;:false},{&quot;id&quot;:8,&quot;name&quot;:&quot;Shield Wall&quot;,&quot;done&quot;:false},{&quot;id&quot;:9,&quot;name&quot;:&quot;Wind Down&quot;,&quot;done&quot;:false},{&quot;id&quot;:10,&quot;name&quot;:&quot;Morning stretch&quot;,&quot;done&quot;:false}]</string>
+    <int name="fuel_protein" value="0" />
+    <string name="rank_color">#78909C</string>
+    <float name="rank_progress" value="0.25" />
+    <string name="week_days">0000001</string>
+    <int name="fuel_fat" value="0" />
+    <string name="labors_date">2026-12-21</string>
+    <int name="streak_count" value="1" />
+</map>

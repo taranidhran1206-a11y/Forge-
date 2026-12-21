@@ -1,0 +1,4 @@
+12-21 02:35:52.562 18173 18200 I TestRunner: started: widgetDataFollowsDatabaseWithoutAnyScreen(com.forge.app.XpAndWidgetTest)
+12-21 02:35:52.649   834   890 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
+12-21 02:35:52.650   834   890 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
+12-21 02:35:53.093 18173 18200 I TestRunner: finished: widgetDataFollowsDatabaseWithoutAnyScreen(com.forge.app.XpAndWidgetTest)
