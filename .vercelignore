@@ -1,0 +1,7 @@
+# Only the website and its two functions go to Vercel
+android
+scripts
+src
+docs
+dist
+.github

@@ -4,8 +4,9 @@
 //
 // GET /api/food?q=<words>   →   { query, match: { description, fdcId, dataType, kcal, protein, carbs, fat, fiber } | null }
 //
-// The key lives in Netlify's environment variables (USDA_API_KEY, free from api.data.gov). Without one it
-// falls back to DEMO_KEY, which USDA limits to 30 lookups an hour.
+// The key lives in the host's environment variables (USDA_API_KEY on Vercel or Netlify, free from
+// api.data.gov). Without one it falls back to DEMO_KEY, which USDA limits to 30 lookups an hour.
+// On Vercel, api/food.mjs serves this same handler.
 
 const DATA_TYPES = ["Survey (FNDDS)", "SR Legacy", "Foundation"];
 
