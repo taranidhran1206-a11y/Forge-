@@ -1,12 +1,13 @@
 // Forge's Gemini proxy. The website and the phone app send their Gemini requests here, and this
-// function adds the key on the server. The key lives only in Netlify's environment variables
-// (GEMINI_API_KEY), never in the repo, the website or the APK, so nobody can copy it from the code.
+// function adds the key on the server. The key lives only in the host's environment variables
+// (GEMINI_API_KEY on Vercel, or Netlify), never in the repo, the website or the APK, so nobody can copy it.
+// On Vercel, api/gemini.mjs serves this same handler.
 //
 // POST /api/gemini?model=<model>   body: a Gemini generateContent request
 // The answer is Gemini's own answer, status code included, so the apps handle it as before.
 
 const MODELS = new Set(["gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-lite-latest"]);
-const MAX_BODY = 5_500_000; // a few photos for Fuel or Physique, nothing bigger
+const MAX_BODY = 4_400_000; // a few photos for Fuel or Physique; Vercel takes request bodies up to 4.5 MB
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -26,7 +27,7 @@ export default async (req) => {
   if (req.method !== "POST") return fail(405, "use POST");
 
   const key = (process.env.GEMINI_API_KEY || "").trim();
-  if (!key) return fail(503, "Forge's Gemini key isn't set on the server yet (GEMINI_API_KEY in Netlify)");
+  if (!key) return fail(503, "Forge's Gemini key isn't set on the server yet (GEMINI_API_KEY)");
 
   const model = new URL(req.url).searchParams.get("model") || "";
   if (!MODELS.has(model)) return fail(400, "unknown model");
