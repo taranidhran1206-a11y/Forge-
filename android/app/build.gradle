@@ -12,7 +12,7 @@ if (firebaseFile.exists()) firebaseFile.withInputStream { firebase.load(it) }
 
 android {
     namespace 'com.forge.app'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.forge.app"
