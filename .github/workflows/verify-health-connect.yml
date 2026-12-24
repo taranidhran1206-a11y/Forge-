@@ -27,7 +27,7 @@ jobs:
       run: |
         yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
         $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" > /dev/null || true
-        cd android && ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon -q
+        cd android && ./gradlew assembleDebug assembleDebugAndroidTest assembleRelease --no-daemon -q
     - name: Drive it on an emulator
       uses: reactivecircus/android-emulator-runner@v2
       env:
@@ -43,6 +43,7 @@ jobs:
     - name: Publish screenshots
       if: always()
       run: |
+        cp android/app/build/outputs/apk/release/*.apk smoke-out/ 2>/dev/null || true
         cd smoke-out
         rm -f ui.xml
         git init -q -b hc-results && git add -A && git -c user.name=ci -c user.email=ci@example.com commit -qm "Health Connect run"
