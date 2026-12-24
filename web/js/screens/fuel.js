@@ -114,15 +114,15 @@ function parse(reply, source) {
   };
 }
 async function fromPhoto(img) {
-  return ground(parse(await G.ask(SYSTEM, [img, "What's in this meal?"], { json: true, temperature: 0.2, maxTokens: 1500 }), "photo"));
+  return ground(parse(await G.ask(SYSTEM, [img, "What's in this meal?"], { json: true, temperature: 0.2, maxTokens: 4096, fast: true }), "photo"));
 }
 async function fromText(text) {
-  return ground(parse(await G.ask(SYSTEM, [`I ate: ${text}`], { json: true, temperature: 0.2, maxTokens: 1500 }), "text"));
+  return ground(parse(await G.ask(SYSTEM, [`I ate: ${text}`], { json: true, temperature: 0.2, maxTokens: 4096, fast: true }), "text"));
 }
 async function fix(before, correction, img) {
   const prev = JSON.stringify({ name: before.name, items: JSON.parse(itemsJson(before.items)) });
   const parts = [...(img ? [img] : []), `Your earlier estimate was: ${prev}\nCorrection from me: ${correction}\nGive the corrected estimate for the whole meal.`];
-  const out = await ground(parse(await G.ask(SYSTEM, parts, { json: true, temperature: 0.2, maxTokens: 1500 }), before.source));
+  const out = await ground(parse(await G.ask(SYSTEM, parts, { json: true, temperature: 0.2, maxTokens: 4096, fast: true }), before.source));
   out.meal = before.meal;
   return out;
 }
@@ -141,7 +141,11 @@ export function believable(item, hit) {
 async function usda(q) {
   const cache = S.prefs.get("fuel_usda", {}) || {};
   if (q in cache) return cache[q];
-  const res = await fetch(`/api/food?q=${encodeURIComponent(q)}`);
+  // Lookups run side by side and give up after a few seconds, so a slow site can't hold up a meal
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 6000);
+  let res;
+  try { res = await fetch(`/api/food?q=${encodeURIComponent(q)}`, { signal: ctrl.signal }); } finally { clearTimeout(timer); }
   if (!res.ok) throw new Error(`lookup answered ${res.status}`);
   const match = (await res.json()).match || null;
   const next = Object.keys(cache).length > 400 ? {} : cache;

@@ -394,6 +394,8 @@ object SyncEngine {
                 KvSync.sync(app, root, device)
 
                 prefs(app).edit().putLong("last_sync", System.currentTimeMillis()).remove("last_error").apply()
+                // Meals and workouts that came from other devices go to this phone's Health Connect too
+                try { com.forge.app.health.HealthExport.kick(app) } catch (_: Exception) {}
                 if (pulled > 0 || deleted > 0) {
                     try { WidgetHelper.updateAllWidgets(app, ForgeRepository(ForgeDatabase.getDatabase(app))) } catch (_: Exception) {}
                 }

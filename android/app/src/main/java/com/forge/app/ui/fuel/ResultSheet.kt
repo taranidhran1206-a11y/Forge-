@@ -32,7 +32,8 @@ import kotlin.math.roundToInt
 /** The result screen: what she thinks you ate, editable, with "Fix results" and Save. */
 object ResultSheet {
 
-    fun waiting(c: Context, text: String): Dialog {
+    /** A spinner while Fuel works. With [onCancel] it has a Cancel button, so a slow answer never traps you. */
+    fun waiting(c: Context, text: String, onCancel: (() -> Unit)? = null): Dialog {
         val box = LinearLayout(c).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -40,7 +41,9 @@ object ResultSheet {
             addView(ProgressBar(c).apply { isIndeterminate = true }, LinearLayout.LayoutParams(Kit.dp(c, 28), Kit.dp(c, 28)).apply { marginEnd = Kit.dp(c, 16) })
             addView(Kit.body(c, text))
         }
-        return AlertDialog.Builder(c, R.style.ForgeDialogTheme).setView(box).setCancelable(false).show()
+        val b = AlertDialog.Builder(c, R.style.ForgeDialogTheme).setView(box).setCancelable(false)
+        if (onCancel != null) b.setNegativeButton("Cancel") { _, _ -> onCancel() }
+        return b.show()
     }
 
     fun open(c: Context, scope: CoroutineScope, est: Estimate, existing: Meal?, forDate: String? = null) {
@@ -148,8 +151,9 @@ object ResultSheet {
             body.addView(Kit.accent(c, "Fix it") {
                 val text = fix.text.toString().trim()
                 if (text.isEmpty()) return@accent
-                val wait = waiting(c, "Fixing…")
-                scope.launch {
+                var job: kotlinx.coroutines.Job? = null
+                val wait = waiting(c, "Fixing…") { job?.cancel() }
+                job = scope.launch {
                     try {
                         val jpeg = if (est.photo.isNotEmpty()) withContext(Dispatchers.IO) { Photos.jpeg(File(Photos.dir(c, "fuel"), est.photo), 1024) } else null
                         val fixed = Fuel.fix(c, Estimate(est.name, est.items.map { it.scaled(factor) }.toMutableList(), est.healthScore, est.note, est.confidence, est.source, est.photo, est.meal), text, jpeg)
@@ -162,6 +166,7 @@ object ResultSheet {
                         render()
                     } catch (e: Exception) {
                         wait.dismiss()
+                        if (e is kotlinx.coroutines.CancellationException) return@launch
                         Toast.makeText(c, "Couldn't fix it: ${e.message}", Toast.LENGTH_LONG).show()
                     }
                 }
