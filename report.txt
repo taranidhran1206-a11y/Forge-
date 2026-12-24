@@ -1,0 +1,74 @@
+Success
+PASS     Forge's Health Connect screen
+text=""
+text=""
+text=""
+text=""
+text=""
+text=""
+text=""
+text=""
+text=""
+text=""
+text="Allow Forge to access Health Connect?"
+text="Choose data you want this app to read or write to Health Connect"
+text="If you give read access, this app can read new data and data from the past 30 days"
+text="You can learn how Forge handles your data in the developer's privacy policy"
+text=""
+text=""
+text=""
+text=""
+text="Allow all"
+text=""
+text=""
+text=""
+text="Allow “Forge” to write"
+text=""
+text=""
+text=""
+text=""
+text="Exercise"
+text=""
+text=""
+PASS     Health Connect's permission sheet lists nutrition
+toast/after: 3 write permissions granted by the sheet
+      androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE:
+        4756a63 com.forge.app/.health.HealthConnectActivity filter 7faa660
+          Action: "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"
+          Category: "android.intent.category.HEALTH_PERMISSIONS"
+      androidx.health.platform.client.ACTION_BIND_SDK_SERVICE:
+        368d96d com.forge.app/androidx.health.platform.client.impl.sdkservice.HealthDataSdkService filter d31f9a2
+          Action: "androidx.health.platform.client.ACTION_BIND_SDK_SERVICE"
+    queriesPackages=[com.google.android.apps.healthdata]
+      android.permission.health.READ_NUTRITION
+      android.permission.health.READ_EXERCISE
+      android.permission.health.READ_WEIGHT
+      android.permission.health.WRITE_NUTRITION
+      android.permission.health.WRITE_EXERCISE
+      android.permission.health.WRITE_WEIGHT
+        android.permission.health.READ_NUTRITION: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.health.WRITE_WEIGHT: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.health.WRITE_NUTRITION: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.health.WRITE_EXERCISE: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.health.READ_EXERCISE: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+        android.permission.health.READ_WEIGHT: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+KEY      none: Fuel timing skipped
+
+com.forge.app.HealthExportTest:..
+
+Time: 0.205
+
+OK (2 tests)
+
+
+--------- beginning of main
+12-24 17:19:57.956  6006  6026 I HCTEST  : no key: skipped
+12-24 17:19:57.963  6006  6026 I HCTEST  : granted=[android.permission.health.READ_NUTRITION, android.permission.health.READ_EXERCISE, android.permission.health.READ_WEIGHT, android.permission.health.WRITE_NUTRITION, android.permission.health.WRITE_EXERCISE, android.permission.health.WRITE_WEIGHT]
+12-24 17:19:58.099  6006  6026 I HCTEST  : first export wrote 4
+12-24 17:19:58.107  6006  6026 I HCTEST  : meals=forge-meal-1798132797966 Roti canai (test) 300.0 kcal p=7.0 type=1 at 2026-12-22T08:00:00Z, forge-meal-1798132797965 Nasi lemak (test) 650.0 kcal p=22.0 type=2 at 2026-12-24T17:19:57.965Z
+12-24 17:19:58.112  6006  6026 I HCTEST  : workout Push day (test) 70 2 sets · 840 kg lifted 2026-12-24T16:19:57.965Z..2026-12-24T17:09:57.965Z
+12-24 17:19:58.122  6006  6026 I HCTEST  : second export wrote 0
+12-24 17:19:58.157  6006  6026 I HCTEST  : PASS edit and delete follow through
+PASS     export test
+PASS     Settings card
+PASS     no crashes
