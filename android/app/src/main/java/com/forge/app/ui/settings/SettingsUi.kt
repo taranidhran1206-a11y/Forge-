@@ -285,6 +285,7 @@ object SettingsUi {
             !on -> "Meals with calories and macros, workouts and body weight, for apps that read Health Connect"
             error != null -> error
             last == 0L -> "On · sending shortly"
+            System.currentTimeMillis() - last < 60_000 -> "On · sent just now"
             else -> "On · sent " + DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
         }
         card.addView(line(c, "Send to Health Connect", state,
