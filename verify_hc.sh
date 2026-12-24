@@ -11,19 +11,23 @@ tap() { local xy; xy=$(find "$1" "$2" "${3:-0}"); if [ -z "$xy" ]; then note "MI
 has() { [ -n "$(find "$1" "$2")" ]; }
 
 sleep 30
-adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk | tail -1 | tee -a "$REPORT"
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null | tail -1 | tee -a "$REPORT"
 adb install -r -g android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk | tail -1 | tee -a "$REPORT"
 adb logcat -c
 
 # 1. Forge's own Health Connect screen, then Health Connect's permission sheet
 adb shell am start -n $PKG/.health.HealthConnectActivity >/dev/null; sleep 4; shot 01_forge_hc_screen
 has text "Allow in Health Connect" && note "PASS     Forge's Health Connect screen" || note "FAIL     Forge's Health Connect screen"
-tap text "Allow in Health Connect"; sleep 4; shot 02_hc_permission_sheet
+tap text "Allow in Health Connect"; sleep 4; shot 02a_hc_first_screen
+# Health Connect's own first-run screen on a fresh phone
+if has text "Get started"; then tap text "Get started"; sleep 3; fi
+shot 02_hc_permission_sheet
 dump; grep -o 'text="[^"]*"' "$OUT/ui.xml" | head -30 >> "$REPORT"
-if grep -q -i "nutrition\|Allow all\|Forge" "$OUT/ui.xml"; then note "PASS     Health Connect's permission sheet opened"; else note "FAIL     no permission sheet"; fi
-tap text "Allow all" || tap text "Allow all" 0; sleep 2
-dump; grep -q -i "Allow" "$OUT/ui.xml" && { tap text "Allow" || true; }
-sleep 3; shot 03_after_allow
+if grep -q -i "nutrition" "$OUT/ui.xml"; then note "PASS     Health Connect's permission sheet lists nutrition"; else note "FAIL     no permission sheet"; fi
+tap text "Allow all"; sleep 2; shot 02b_allow_all
+tap text "Allow"; sleep 4; shot 03_after_allow
+note "toast/after: $(adb shell dumpsys package $PKG | grep -c 'health.WRITE.*granted=true') write permissions granted by the sheet"
 adb shell dumpsys package $PKG | grep -i "health" | head -20 >> "$REPORT"
 
 # 2. Make sure everything is granted for the export test (read permissions exist only in this debug build)
@@ -33,7 +37,9 @@ done
 adb shell am force-stop $PKG
 
 # 3. The export, read back from Health Connect, and Fuel against the real models
-adb shell am instrument -w -e class com.forge.app.HealthExportTest -e geminiKey "$GEMINI_KEY" \
+KEYARG=""
+if [ -n "${GEMINI_KEY:-}" ]; then KEYARG="-e geminiKey $GEMINI_KEY"; note "KEY      present (${#GEMINI_KEY} chars)"; else note "KEY      none: Fuel timing skipped"; fi
+adb shell am instrument -w -e class com.forge.app.HealthExportTest $KEYARG \
   $PKG.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/instrument.txt" 2>&1
 grep -v -i "key" "$OUT/instrument.txt" | tail -40 >> "$REPORT"
 adb logcat -d -s HCTEST:I | tee -a "$REPORT" > /dev/null
