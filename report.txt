@@ -1,0 +1,44 @@
+Success
+MISSING  text=Wait
+PASS     How to plays the 3D model
+12-26 07:27:39.489  4281  4412 I BugleRcsProvisioning: BugleSystemBindingManager: onBuglePhenotypeFlagChanged
+12-26 07:27:39.684  4281  4683 W BugleAction: Null config in BugleSharedPrefs
+12-26 07:27:40.880  4281  4412 I BugleRcsProvisioning: BugleSystemBindingManager: onBuglePhenotypeFlagChanged
+12-26 07:27:41.091  4281  4680 W BugleAction: Null config in BugleSharedPrefs
+12-26 07:27:41.497  4281  4684 W BugleAction: Null config in BugleSharedPrefs
+12-26 07:27:41.575  4281  4412 I BugleRcsProvisioning: BugleSystemBindingManager: onBuglePhenotypeFlagChanged
+12-26 07:27:41.598  4281  4689 W BugleAction: Null config in BugleSharedPrefs
+12-26 07:27:41.863  4895  4960 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-26 07:27:41.867  4895  4960 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-26 07:27:52.269  4281  4689 I BugleRcsProvisioning: BugleSystemBindingManager: onBuglePhenotypeFlagChanged
+12-26 07:27:52.272  4281  4683 W BugleAction: Null config in BugleSharedPrefs
+12-26 07:27:52.403  5141  5141 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 07:27:52.422  5141  5141 I AndroidRuntime: Using default boot image
+12-26 07:27:52.422  5141  5141 I AndroidRuntime: Leaving lock profiling enabled
+12-26 07:27:52.547  5141  5141 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-26 07:27:52.644  5141  5141 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 07:27:52.990  4281  4689 I BugleRcsProvisioning: BugleSystemBindingManager: onBuglePhenotypeFlagChanged
+12-26 07:27:53.037  4281  4684 W BugleAction: Null config in BugleSharedPrefs
+12-26 07:27:53.067  4281  4684 W BugleAction: Null config in BugleSharedPrefs
+12-26 07:27:53.850  5141  5141 D AndroidRuntime: Shutting down VM
+12-26 07:27:54.846  5224  5224 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 07:27:54.853  5224  5224 I AndroidRuntime: Using default boot image
+12-26 07:27:54.858  5224  5224 I AndroidRuntime: Leaving lock profiling enabled
+12-26 07:27:54.964  5224  5224 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-26 07:27:55.051  5224  5224 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 07:27:56.190  5224  5224 D AndroidRuntime: Shutting down VM
+12-26 07:27:57.228  5275  5275 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 07:27:57.233  5275  5275 I AndroidRuntime: Using default boot image
+12-26 07:27:57.233  5275  5275 I AndroidRuntime: Leaving lock profiling enabled
+12-26 07:27:57.299  4281  4680 I BugleRcsProvisioning: BugleSystemBindingManager: onBuglePhenotypeFlagChanged
+12-26 07:27:57.316  4281  4682 W BugleAction: Null config in BugleSharedPrefs
+12-26 07:27:57.368  5275  5275 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-26 07:27:57.429  5275  5275 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 07:27:58.486  5275  5275 D AndroidRuntime: Shutting down VM
+12-26 07:27:59.463  5305  5305 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+12-26 07:27:59.598  5323  5323 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 07:27:59.602  5323  5323 I AndroidRuntime: Using default boot image
+12-26 07:27:59.602  5323  5323 I AndroidRuntime: Leaving lock profiling enabled
+12-26 07:27:59.674  5323  5323 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-26 07:27:59.684  5335  5335 D nativeloader: InitLlndkLibrariesProduct: libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libRS.so:libandroid_net.so:libbinder_ndk.so:libc.so:libcgrouprc.so:libclang_rt.asan-x86_64-android.so:libcom.android.tethering.connectivity_native.so:libdl.so:libft2.so:liblog.so:libm.so:libmediandk.so:libnativewindow.so:libneuralnetworks.so:libselinux.so:libsync.so:libvndksupport.so:libvulkan.so
+PASS     no crashes
