@@ -8,16 +8,70 @@ let list = null;
 let byName = new Map();
 let loading = null;
 
+// ── the 3D exercises (TalktoFit 3D Exercises, MIT; see web/data/exercises3d.json and scripts/exercises3d.py) ──
+
+/** The data at one commit of Forge's exercises-3d branch, so the files never change under the site. */
+export const DATA_3D = "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/e27a0e304742f72e45713c8d91be6fab2654a097/data";
+let ex3d = new Map(); // id → {id, name, muscles, mistakes}
+let forge3d = new Map(); // Forge name (lower case) → id
+let byName3d = new Map(); // 3D name (lower case) → id
+
+/** The 3D exercise for one of Forge's exercises, or null. */
+export const find3d = (name) => ex3d.get(forge3d.get(String(name).toLowerCase()) || byName3d.get(String(name).toLowerCase())) || null;
+
+const CARDIO = ["run", "cycling", "bike", "rowing", "jump rope", "jumping jack", "treadmill", "elliptical", "stair"];
+const muscle3d = (n) => ({ core: "abs", tibialis: "shins" })[n.toLowerCase()] || n.toLowerCase();
+function group3d(m) {
+  const n = (m || "").toLowerCase();
+  if (n === "chest") return "Chest";
+  if (n === "lats" || n === "upper back") return "Back";
+  if (n.endsWith("delts")) return "Shoulders";
+  if (["biceps", "triceps", "forearms", "glutes", "quads", "hamstrings"].includes(n)) return n === "quads" ? "Quads" : n[0].toUpperCase() + n.slice(1);
+  if (n === "traps" || n === "neck") return "Traps";
+  if (n === "core" || n === "obliques") return "Abs";
+  if (n === "lower back") return "Lower back";
+  if (n === "calves" || n === "tibialis") return "Calves";
+  if (["adductors", "abductors", "hip flexors"].includes(n)) return "Hips";
+  return "Other";
+}
+function equipment3d(name) {
+  const n = name.toLowerCase();
+  if (n.includes("smith")) return "smith machine";
+  if (n.includes("ez bar") || n.includes("ez-bar")) return "ez barbell";
+  if (n.includes("trap bar") || n.includes("barbell")) return "barbell";
+  for (const k of ["dumbbell", "kettlebell", "cable"]) if (n.includes(k)) return k;
+  if (n.includes("machine") || n.includes("lever") || n.includes("selectorized")) return "machine";
+  if (n.includes("band")) return "band";
+  return "body weight";
+}
+
 /** Loads the list once; everything else can then be used without waiting. */
 export function loadCatalogue() {
   if (list) return Promise.resolve(list);
   if (!loading) {
-    loading = fetch("web/data/exercises.json").then((r) => r.json()).then((arr) => {
+    const three = fetch("web/data/exercises3d.json").then((r) => r.json()).catch(() => ({ exercises: [], forge: {} }));
+    loading = Promise.all([fetch("web/data/exercises.json").then((r) => r.json()), three]).then(([arr, d3]) => {
       list = arr.map((o) => ({
         name: o.n, group: o.g || "Other", primary: (o.m || []).filter(Boolean), secondary: (o.s || []).filter(Boolean),
         equipment: o.e || "", level: o.l || "", category: o.c || "", imageId: o.i || "", instructions: o.x || [],
         mechanic: o.k && o.k !== "null" ? o.k : "",
       }));
+      ex3d = new Map(d3.exercises.map((e) => [e.id, e]));
+      forge3d = new Map(Object.entries(d3.forge).map(([k, v]) => [k.toLowerCase(), v]));
+      byName3d = new Map(d3.exercises.map((e) => [e.name.toLowerCase(), e.id]));
+      // The 3D exercises the list above doesn't have join it under their own names
+      const known = new Set(list.map((e) => e.name.toLowerCase()));
+      const used = new Set(forge3d.values());
+      d3.exercises.filter((e) => !used.has(e.id) && !known.has(e.name.toLowerCase())).forEach((e) => {
+        const ms = [...e.muscles].sort((a, b) => b.share - a.share);
+        let primary = ms.filter((m) => m.share >= 0.6).map((m) => muscle3d(m.name));
+        if (!primary.length) primary = ms.slice(0, 1).map((m) => muscle3d(m.name));
+        list.push({
+          name: e.name, group: group3d(ms[0]?.name), primary, secondary: ms.map((m) => muscle3d(m.name)).filter((m) => !primary.includes(m)),
+          equipment: equipment3d(e.name), level: "", category: CARDIO.some((k) => e.name.toLowerCase().includes(k)) ? "cardio" : "strength",
+          imageId: "", instructions: [], mechanic: "",
+        });
+      });
       byName = new Map(list.map((e) => [e.name.toLowerCase(), e]));
       return list;
     }).catch(() => { list = []; return list; });
@@ -77,7 +131,7 @@ export function search(query, group = null, limit = 80, equipment = null) {
       const hay = `${e.name} ${e.group} ${e.primary.join(" ")} ${e.equipment}`.toLowerCase();
       return words.every((w) => hay.includes(w));
     })
-    .map((e) => [rank(e.name.toLowerCase(), phrase, words), e.imageId ? 0 : 1, e.name.length, e])
+    .map((e) => [rank(e.name.toLowerCase(), phrase, words), e.imageId || find3d(e.name) ? 0 : 1, e.name.length, e])
     .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2])
     .slice(0, limit).map((x) => x[3]);
 }
