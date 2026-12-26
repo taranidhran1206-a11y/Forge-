@@ -31,7 +31,9 @@ import com.forge.app.ui.kit.Kit
 import com.forge.app.ui.kit.Ring
 import com.forge.app.util.Photos
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -246,8 +248,9 @@ class FuelFragment : Fragment() {
 
     private fun analysePhoto(raw: File, name: String) {
         val c = requireContext()
-        val wait = ResultSheet.waiting(c, "Looking at your meal…")
-        viewLifecycleOwner.lifecycleScope.launch {
+        var job: Job? = null
+        val wait = ResultSheet.waiting(c, "Looking at your meal…") { job?.cancel() }
+        job = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val jpeg = withContext(Dispatchers.IO) {
                     val small = Photos.jpeg(raw, 1024)
@@ -265,6 +268,7 @@ class FuelFragment : Fragment() {
                 ResultSheet.open(c, viewLifecycleOwner.lifecycleScope, est, null, date)
             } catch (e: Exception) {
                 wait.dismiss()
+                if (e is CancellationException) return@launch
                 Toast.makeText(c, "Couldn't analyse it: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
@@ -281,8 +285,9 @@ class FuelFragment : Fragment() {
             .setPositiveButton("Estimate") { _, _ ->
                 val text = field.text.toString().trim()
                 if (text.isEmpty()) return@setPositiveButton
-                val wait = ResultSheet.waiting(c, "Working out the numbers…")
-                viewLifecycleOwner.lifecycleScope.launch {
+                var job: Job? = null
+                val wait = ResultSheet.waiting(c, "Working out the numbers…") { job?.cancel() }
+                job = viewLifecycleOwner.lifecycleScope.launch {
                     try {
                         val est = Fuel.fromText(c, text)
                         wait.dismiss()
@@ -290,6 +295,7 @@ class FuelFragment : Fragment() {
                         ResultSheet.open(c, viewLifecycleOwner.lifecycleScope, est, null, date)
                     } catch (e: Exception) {
                         wait.dismiss()
+                        if (e is CancellationException) return@launch
                         Toast.makeText(c, "Couldn't estimate it: ${e.message}", Toast.LENGTH_LONG).show()
                     }
                 }

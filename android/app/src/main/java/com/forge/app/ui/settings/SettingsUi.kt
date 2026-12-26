@@ -35,6 +35,7 @@ import com.forge.app.ui.fuel.GoalSheet
 import com.forge.app.ui.kit.Kit
 import com.forge.app.update.AppCard
 import com.forge.app.util.Gemini
+import kotlinx.coroutines.launch
 
 /**
  * Settings: everything you can change in Forge, in one place. Each control is the same one the rest of the
@@ -166,6 +167,10 @@ object SettingsUi {
         })
         body.addView(more)
 
+        // ── Health Connect ──
+        body.addView(Kit.label(c, "Health Connect"))
+        body.addView(healthCard(fragment, redraw))
+
         // ── Widgets ──
         body.addView(Kit.label(c, "Widgets"))
         val widgets = Kit.card(c)
@@ -258,6 +263,66 @@ object SettingsUi {
     // ── pieces ──
 
     /** A setting: its name, what it's set to now, and either a control on the right or the whole row tappable. */
+    /** Sending meals, workouts and weight to Health Connect, for other apps on this phone. */
+    private fun healthCard(fragment: Fragment, redraw: () -> Unit): View {
+        val c = fragment.requireContext()
+        val H = com.forge.app.health.HealthExport
+        val card = Kit.card(c)
+        val status = H.status(c)
+        if (status != androidx.health.connect.client.HealthConnectClient.SDK_AVAILABLE) {
+            val update = status == androidx.health.connect.client.HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED
+            card.addView(line(c, "Send to Health Connect",
+                if (update) "Health Connect needs installing or updating first · tap to get it"
+                else "Health Connect isn't available on this device") {
+                if (update) try { c.startActivity(H.installIntent()) } catch (_: Exception) {}
+            })
+            return card
+        }
+        val on = H.enabled(c)
+        val last = H.lastSent(c)
+        val error = H.lastError(c)
+        val state = when {
+            !on -> "Meals with calories and macros, workouts and body weight, for apps that read Health Connect"
+            error != null -> error
+            last == 0L -> "On · sending shortly"
+            System.currentTimeMillis() - last < 60_000 -> "On · sent just now"
+            else -> "On · sent " + DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+        }
+        card.addView(line(c, "Send to Health Connect", state,
+            Kit.chip(c, if (on) "On" else "Off", on) {
+                if (on) {
+                    H.setEnabled(c, false)
+                    redraw()
+                } else {
+                    com.forge.app.health.HealthConnectActivity.open(c, ask = true)
+                }
+            }))
+        if (on) {
+            card.addView(line(c, "Send now", "Brings Health Connect up to date with the last 30 days") {
+                fragment.viewLifecycleOwner.lifecycleScope.launch {
+                    val n = try { H.export(c) } catch (e: Exception) { -1 }
+                    android.widget.Toast.makeText(c, when {
+                        n < 0 -> "Couldn't send: ${H.lastError(c) ?: "Health Connect didn't answer"}"
+                        n == 0 -> "Health Connect is already up to date"
+                        else -> "Sent $n change${if (n == 1) "" else "s"} to Health Connect"
+                    }, android.widget.Toast.LENGTH_SHORT).show()
+                    redraw()
+                }
+            })
+            card.addView(line(c, "Open Health Connect", "See what Forge wrote, or change its permissions") {
+                try { c.startActivity(H.manageIntent(c)) } catch (_: Exception) {}
+            })
+            // Permissions can be taken away in Health Connect: say so here
+            fragment.viewLifecycleOwner.lifecycleScope.launch {
+                if (H.granted(c).isEmpty() && H.enabled(c)) {
+                    card.addView(Kit.sub(c, "Forge isn't allowed to write to Health Connect any more. Turn this off and on to allow it.", Kit.AMBER)
+                        .apply { setPadding(0, Kit.dp(c, 6), 0, 0) })
+                }
+            }
+        }
+        return card
+    }
+
     private fun line(c: Context, title: String, value: String, control: View? = null, onClick: (() -> Unit)? = null): View {
         val row = LinearLayout(c).apply {
             orientation = LinearLayout.HORIZONTAL

@@ -140,11 +140,11 @@ object Fuel {
     suspend fun fromPhoto(c: Context, jpeg: ByteArray, photo: String, hint: String = ""): Estimate {
         val parts = mutableListOf<Gemini.Part>(Gemini.Part.Image(jpeg))
         parts.add(Gemini.Part.Text(if (hint.isBlank()) "What's in this meal?" else "What's in this meal? Extra detail from me: $hint"))
-        return ground(c, parse(Gemini.ask(c, SYSTEM, parts, json = true, temperature = 0.2, maxTokens = 1500), "photo", photo))
+        return ground(c, parse(Gemini.ask(c, SYSTEM, parts, json = true, temperature = 0.2, maxTokens = 4096, fast = true), "photo", photo))
     }
 
     suspend fun fromText(c: Context, text: String): Estimate =
-        ground(c, parse(Gemini.ask(c, SYSTEM, listOf(Gemini.Part.Text("I ate: $text")), json = true, temperature = 0.2, maxTokens = 1500), "text", ""))
+        ground(c, parse(Gemini.ask(c, SYSTEM, listOf(Gemini.Part.Text("I ate: $text")), json = true, temperature = 0.2, maxTokens = 4096, fast = true), "text", ""))
 
     /** "Fix results": the earlier estimate plus what the person says was wrong. */
     suspend fun fix(c: Context, before: Estimate, correction: String, jpeg: ByteArray?): Estimate {
@@ -152,7 +152,7 @@ object Fuel {
         jpeg?.let { parts.add(Gemini.Part.Image(it)) }
         val prev = JSONObject().put("name", before.name).put("items", org.json.JSONArray(FoodItem.json(before.items)))
         parts.add(Gemini.Part.Text("Your earlier estimate was: $prev\nCorrection from me: $correction\nGive the corrected estimate for the whole meal."))
-        val out = ground(c, parse(Gemini.ask(c, SYSTEM, parts, json = true, temperature = 0.2, maxTokens = 1500), before.source, before.photo))
+        val out = ground(c, parse(Gemini.ask(c, SYSTEM, parts, json = true, temperature = 0.2, maxTokens = 4096, fast = true), before.source, before.photo))
         out.meal = before.meal
         return out
     }
@@ -212,7 +212,7 @@ object Fuel {
             .url(Gemini.SITE + "/api/food?q=" + URLEncoder.encode(q, "UTF-8"))
             .header("User-Agent", "Forge (Android)")
             .build()
-        http.newCall(req).execute().use { r ->
+        usdaHttp.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw IllegalStateException("lookup answered ${r.code}")
             val match = JSONObject(r.body?.string() ?: "{}").optJSONObject("match")
             if (prefs.all.size > 400) prefs.edit().clear().apply()
@@ -236,6 +236,9 @@ object Fuel {
     data class Product(val name: String, val per100: FoodItem, val servingGrams: Double?)
 
     private val http = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build()
+
+    /** USDA lookups run side by side and give up after a few seconds, so a slow site can't hold up a meal. */
+    private val usdaHttp = OkHttpClient.Builder().connectTimeout(4, TimeUnit.SECONDS).callTimeout(6, TimeUnit.SECONDS).build()
 
     suspend fun lookup(barcode: String): Product? = withContext(Dispatchers.IO) {
         val req = Request.Builder()

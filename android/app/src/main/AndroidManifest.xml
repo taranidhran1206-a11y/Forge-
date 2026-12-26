@@ -33,8 +33,14 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
-    <!-- Launcher apps, for choosing which apps count as distracting -->
+    <!-- Health Connect: Forge writes meals, workouts and weight (only when you turn it on in Settings) -->
+    <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
+    <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
+    <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
+
+    <!-- Launcher apps, for choosing which apps count as distracting; Health Connect itself -->
     <queries>
+        <package android:name="com.google.android.apps.healthdata" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -183,6 +189,27 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_mood_info" />
         </receiver>
+
+        <!-- Health Connect: asks for its permissions and is Forge's privacy note there (Android 13 and older) -->
+        <activity
+            android:name=".health.HealthConnectActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Forge">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <!-- The same note on Android 14 and newer -->
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".health.HealthConnectActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Wake-up challenge -->
         <activity

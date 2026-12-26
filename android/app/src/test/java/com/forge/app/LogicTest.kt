@@ -218,4 +218,56 @@ class LogicTest {
         assertEquals(null, com.forge.app.gym.FormCheck.parse("""{"type":"other"}"""))
         assertEquals(null, com.forge.app.gym.FormCheck.parse("not json"))
     }
+
+    // ── Gemini: a stalled model doesn't hold a request up ──
+
+    private val tiny = com.forge.app.util.Gemini.Budget(hedgeMs = 100, totalMs = 600)
+
+    @Test
+    fun geminiAsksTheNextModelWhenOneStalls() = kotlinx.coroutines.runBlocking {
+        val g = com.forge.app.util.Gemini
+        val t0 = System.currentTimeMillis()
+        val w = g.race(listOf("a", "b", "c"), tiny) { m ->
+            if (m == "a") kotlinx.coroutines.delay(5_000)
+            kotlinx.coroutines.delay(20)
+            com.forge.app.util.Gemini.Attempt.Answer(m, "from $m")
+        }
+        assertEquals("b", w.model)
+        assertTrue(System.currentTimeMillis() - t0 < 1_000)
+    }
+
+    @Test
+    fun geminiMovesOnAtOnceFromABusyModelAndStopsOnABadKey() = kotlinx.coroutines.runBlocking {
+        val g = com.forge.app.util.Gemini
+        val t0 = System.currentTimeMillis()
+        val w = g.race(listOf("a", "b"), tiny) { m ->
+            if (m == "a") g.judge(m, 503, """{"error":{"message":"overloaded"}}""") else g.judge(m, 200, """{"candidates":[{"content":{"parts":[{"text":"{}"}]}}]}""")
+        }
+        assertEquals("b", w.model)
+        assertTrue(System.currentTimeMillis() - t0 < 90)
+        val stopped = try { g.race(listOf("a", "b"), tiny) { m -> g.judge(m, 401, "") }; "no" } catch (e: com.forge.app.util.Gemini.Failure) { e.message }
+        assertEquals("error 401", stopped)
+    }
+
+    @Test
+    fun geminiGivesUpAtTheDeadline() = kotlinx.coroutines.runBlocking {
+        val g = com.forge.app.util.Gemini
+        val t0 = System.currentTimeMillis()
+        val failed = try {
+            g.race(listOf("a", "b"), tiny) { m -> kotlinx.coroutines.delay(5_000); com.forge.app.util.Gemini.Attempt.Answer(m, "late") }
+            false
+        } catch (e: com.forge.app.util.Gemini.Failure) { true }
+        val took = System.currentTimeMillis() - t0
+        assertTrue(failed)
+        assertTrue("took $took ms", took in 550..1_200)
+    }
+
+    @Test
+    fun geminiTreatsACutOffReplyAsAMiss() {
+        val g = com.forge.app.util.Gemini
+        assertTrue(g.judge("a", 200, """{"candidates":[{"finishReason":"MAX_TOKENS","content":{"parts":[{"text":"{\"items\""}]}}]}""") is com.forge.app.util.Gemini.Attempt.Miss)
+        val thought = g.judge("a", 200, """{"candidates":[{"content":{"parts":[{"thought":true,"text":"hmm"},{"text":"{}"}]}}]}""")
+        assertEquals("{}", (thought as com.forge.app.util.Gemini.Attempt.Answer).text)
+        assertTrue(g.judge("a", 404, "") is com.forge.app.util.Gemini.Attempt.Miss)
+    }
 }

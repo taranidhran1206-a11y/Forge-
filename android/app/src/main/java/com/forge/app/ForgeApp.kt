@@ -53,6 +53,9 @@ class ForgeApp : Application() {
         } catch (_: Exception) {
         }
 
+        // Meals, workouts and weight follow to Health Connect when that's turned on in Settings
+        try { com.forge.app.health.HealthExport.watch(this) } catch (_: Exception) {}
+
         // A new process has no focus session (FocusService doesn't restart itself): the widget says so
         com.forge.app.widget.FocusWidget.saveIdle(this)
 
