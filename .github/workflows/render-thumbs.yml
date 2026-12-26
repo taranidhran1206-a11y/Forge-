@@ -1,0 +1,34 @@
+name: Render 3D exercise thumbnails
+
+on:
+  push:
+    branches: ['thumbs/**']
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/checkout@v4
+      with:
+        ref: exercises-3d
+        path: data3d
+    - name: Render
+      run: |
+        npm i --no-save playwright@1 > /dev/null 2>&1 && npx playwright install --with-deps chromium > /dev/null 2>&1
+        python3 -m http.server 8123 > /dev/null 2>&1 &
+        sleep 2
+        node scripts/render_thumbs.mjs
+        du -sh data3d/thumbs; ls data3d/thumbs | wc -l; cat data3d/thumbs-report.txt | head -20
+    - name: Save them on the exercises-3d branch
+      run: |
+        cd data3d
+        rm -f thumbs-report.txt
+        git add thumbs
+        git -c user.name="Forge" -c user.email="forge@users.noreply.github.com" commit -qm "3D exercise thumbnails: a still of each exercise (male body, its muscles in red), drawn by TalktoFit's web player"
+        git push -q origin HEAD:exercises-3d
+        git rev-parse HEAD
