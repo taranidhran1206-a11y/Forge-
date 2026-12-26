@@ -1,8 +1,8 @@
 {
- "versionCode": 53,
- "versionName": "2.5.3",
- "apk": "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/Forge-v2.5.3.apk",
- "sha256": "2db9342ae1e4bf0891a0b2513d3c650dc5b3925039a5ed81bc3b094309de8d74",
- "size": 34201937,
- "notes": "680 exercises in 3D: turn the body, pick a muscle, and see each common mistake next to the good form (TalktoFit 3D Exercises, MIT). A model downloads the first time you open it.\nFuel answers in seconds: a slow AI model no longer holds it up, and the waiting box has Cancel.\nHealth Connect: send your meals (calories and macros), workouts and weight from Settings.\nNeeds Android 8 or newer."
+ "versionCode": 54,
+ "versionName": "2.5.4",
+ "apk": "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/Forge-v2.5.4.apk",
+ "sha256": "4350d79010dcf8ebc75ffc5f1680a19bb766cae7abb3fc064d042b69bc479480",
+ "size": 34203481,
+ "notes": "The 3D models everywhere: exercise lists show a still of each one with its muscles in red, and How to plays the 3D model instead of the photos.\n101 more of your exercises have a 3D model (443 in all).\nAlso from 2.5.3: 680 exercises in 3D with common mistakes, Fuel answers in seconds, and Health Connect in Settings."
 }
