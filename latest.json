@@ -1,8 +1,8 @@
 {
- "versionCode": 51,
- "versionName": "2.5.1",
- "apk": "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/Forge-v2.5.1.apk",
- "sha256": "3ac3e1d5ffdd178d077b08d6217ebd259261304c377968ec2dc0e565cac50bc0",
- "size": 33337721,
- "notes": "Signed with Forge's new key (from 2.5.0). On 2.4.9 or older: uninstall Forge, install this, and sign in with Google to bring your data back.\nForm check: Rep grader inside the Gym. Record a set, every rep graded, Save to Forge keeps the result in the exercise's note.\nToday's tiles in a terminal style.\nRank no longer repeats the sync and app cards (they're in Settings).\nEverything from 2.5.0: terminal Coach, Rank quests and badges, daily reflection reminder, new widgets, Fuel numbers from USDA."
+ "versionCode": 53,
+ "versionName": "2.5.3",
+ "apk": "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/updates/Forge-v2.5.3.apk",
+ "sha256": "2db9342ae1e4bf0891a0b2513d3c650dc5b3925039a5ed81bc3b094309de8d74",
+ "size": 34201937,
+ "notes": "680 exercises in 3D: turn the body, pick a muscle, and see each common mistake next to the good form (TalktoFit 3D Exercises, MIT). A model downloads the first time you open it.\nFuel answers in seconds: a slow AI model no longer holds it up, and the waiting box has Cancel.\nHealth Connect: send your meals (calories and macros), workouts and weight from Settings.\nNeeds Android 8 or newer."
 }
