@@ -16,6 +16,9 @@ let ex3d = new Map(); // id → {id, name, muscles, mistakes}
 let forge3d = new Map(); // Forge name (lower case) → id
 let byName3d = new Map(); // 3D name (lower case) → id
 
+/** A still of each 3D exercise for the lists (male body, its muscles in red), drawn by scripts/render_thumbs.mjs. */
+export const still3d = (id) => `https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/1f9d921362666626fd9bc0520d7ce95271dc4a56/thumbs/${id}.jpg`;
+
 /** The 3D exercise for one of Forge's exercises, or null. */
 export const find3d = (name) => ex3d.get(forge3d.get(String(name).toLowerCase()) || byName3d.get(String(name).toLowerCase())) || null;
 

@@ -5,14 +5,16 @@ import * as D from "../gym-data.js";
 import { muscleMap, showFills, cropFor, CROPS } from "../musclemap.js";
 import { h, sub, chip, chips, input, dialog, prompt } from "../ui.js";
 
-/** A small picture of an exercise: its start photo, or its muscles when there's none. */
+/** A small picture of an exercise: its 3D still, else its start photo, else its muscles. */
 export function thumb(ex, size = 44) {
   const [main, also] = D.regions(ex, ex?.group || "");
   const el = h("div.ethumb", { style: { width: size + "px", height: size + "px" }, html: muscleMap({ fills: showFills(main, also), side: "auto", crop: cropFor(ex?.group || "") || CROPS.UPPER, detail: false }) });
-  if (ex?.imageId) {
-    const img = h("img", { alt: "", loading: "lazy", decoding: "async", src: D.photoUrl(ex.imageId, 0) });
-    img.hidden = true;
-    img.onload = () => (img.hidden = false);
+  const in3d = ex && D.find3d(ex.name);
+  const src = in3d ? D.still3d(in3d.id) : ex?.imageId ? D.photoUrl(ex.imageId, 0) : "";
+  if (src) {
+    // Hidden by opacity, not display: a lazy image that isn't laid out never loads
+    const img = h("img", { alt: "", loading: "lazy", decoding: "async", src, style: { opacity: "0", ...(in3d ? { background: "#1E1E1E" } : {}) } });
+    img.onload = () => (img.style.opacity = "1");
     el.append(img);
   }
   return el;

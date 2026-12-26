@@ -34,6 +34,11 @@ object Exercise3D {
     /** The data at one commit of the exercises-3d branch, so the files never change under the app. */
     const val DATA = "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/e27a0e304742f72e45713c8d91be6fab2654a097/data/"
 
+    /** A still of each exercise for the lists (male body, its muscles in red), drawn by scripts/render_thumbs.mjs. */
+    const val THUMBS = "https://raw.githubusercontent.com/taranidhran1206-a11y/Forge-/1f9d921362666626fd9bc0520d7ce95271dc4a56/thumbs/"
+
+    fun still(id: String) = "$THUMBS$id.jpg"
+
     class Entry(val exercise: Exercise, val muscles: List<Pair<String, Float>>)
 
     @Volatile private var entries: Map<String, Entry>? = null
