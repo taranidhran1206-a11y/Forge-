@@ -41,13 +41,17 @@ object ExercisePhotos {
     fun url(imageId: String, frame: Int) = "$BASE${imageId}/$frame.jpg"
 
     /** Loads one frame (from memory, disk or the web) and hands it back on the main thread. */
-    fun get(context: Context, imageId: String, frame: Int, done: (Bitmap?) -> Unit) {
-        val key = "$imageId/$frame"
+    fun get(context: Context, imageId: String, frame: Int, done: (Bitmap?) -> Unit) =
+        picture(context, url(imageId, frame), done)
+
+    /** Any picture by its address, with the same memory and disk cache (the 3D stills use it too). */
+    fun picture(context: Context, address: String, done: (Bitmap?) -> Unit) {
+        val key = address
         memory.get(key)?.let { done(it); return }
         val app = context.applicationContext
         pool.execute {
             val bmp = try {
-                client(app).newCall(Request.Builder().url(url(imageId, frame)).build()).execute().use { r ->
+                client(app).newCall(Request.Builder().url(address).build()).execute().use { r ->
                     if (!r.isSuccessful) null else r.body?.bytes()?.let { bytes ->
                         val opts = BitmapFactory.Options().apply { inSampleSize = 1 }
                         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)

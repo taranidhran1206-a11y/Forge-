@@ -75,14 +75,16 @@ function photoBox(ex) {
  * The exercise in 3D (TalktoFit 3D Exercises): drag to turn, scroll or pinch to zoom, click a muscle to see only
  * that one, and each common mistake next to the good form. The player (three.js) loads only when it's needed.
  */
-function player3d(entry) {
+function player3d(entry, controls = true) {
   let sex = localStorage.getItem("ex3d_sex") === "female" ? "female" : "male";
   let playing = true, slow = false, mistake = null, wrong = true, muscle = 0, player = null;
   const canvas = h("canvas", { style: { width: "100%", height: "100%", display: "block", touchAction: "none" }, "aria-label": `${entry.name} in 3D` });
   const status = h("div.sub.center", { style: { position: "absolute", inset: "0", display: "flex", alignItems: "center", justifyContent: "center", background: "#000" } }, "Loading the 3D model…");
   const stage = h("div", { style: { position: "relative", height: "340px", background: "#000", borderRadius: "14px", overflow: "hidden", marginBottom: "10px" } }, canvas, status);
-  const controls = h("div"), muscles = h("div"), mistakes = h("div");
-  const el = card(stage, controls, muscles, mistakes, h("div.sub", { style: { paddingTop: "4px", color: C.FG2 } }, "3D: TalktoFit 3D Exercises (MIT). Drag to turn, scroll to zoom, tap a muscle."));
+  const buttons = h("div"), muscles = h("div"), mistakes = h("div");
+  const el = controls
+    ? card(stage, buttons, muscles, mistakes, h("div.sub", { style: { paddingTop: "4px", color: C.FG2 } }, "3D: TalktoFit 3D Exercises (MIT). Drag to turn, scroll to zoom, tap a muscle."))
+    : card(stage, h("div.sub", { style: { paddingTop: "4px", color: C.FG2 } }, "Drag to turn, scroll to zoom. Summary has the muscles and the common mistakes."));
   const shares = entry.muscles.map((m) => 0.8 * m.share);
   async function load() {
     status.hidden = false;
@@ -106,7 +108,7 @@ function player3d(entry) {
     }
   }
   function render() {
-    controls.replaceChildren(chips([
+    buttons.replaceChildren(chips([
       chip(playing ? "Pause" : "Play", !playing, () => { playing = !playing; if (player) playing ? player.play?.() : player.pause?.(); render(); }),
       chip("Slow", slow, () => { slow = !slow; if (player) player.speed = slow ? 0.5 : 1; render(); }),
       chip("Male", sex === "male", () => { if (sex !== "male") { sex = "male"; localStorage.setItem("ex3d_sex", sex); load(); render(); } }),
@@ -210,7 +212,10 @@ export function showExercise(name, { swapLabel, onSwap } = {}) {
   }
 
   function howTo() {
-    if (ex.imageId) box.append(photoBox(ex));
+    // The 3D model shows the movement; the photos are for exercises without one
+    const in3d = D.find3d(ex.name);
+    if (in3d) box.append(player3d(in3d, false));
+    else if (ex.imageId) box.append(photoBox(ex));
     if (ex.instructions.length) {
       box.append(card(ex.instructions.map((step, i) => h("div.hrow", { style: { alignItems: "flex-start", padding: "5px 0" } }, h("span.mono", { style: { color: C.RED_TEXT, minWidth: "22px" } }, String(i + 1)), h("div.grow.body", step)))));
     }

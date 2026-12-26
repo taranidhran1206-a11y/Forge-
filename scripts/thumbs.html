@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#1e1e1e}canvas{width:320px;height:320px;display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+  // Draws one 3D exercise still for Forge's exercise lists (scripts/render_thumbs.mjs drives it).
+  import { ExercisePlayer } from "../web/js/vendor/exercise3d.js";
+  const player = new ExercisePlayer(document.getElementById("c"), { data: "/data3d/data", accent: 0xe53935, background: 0x1e1e1e });
+  window.still = async (id, at, shares) => {
+    await player.load(id, "male", shares);
+    player.pause();
+    player.seek(Math.floor(player.frames * at));
+    await new Promise((r) => setTimeout(r, 250));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return player.frames;
+  };
+  window.ready = true;
+</script></body></html>

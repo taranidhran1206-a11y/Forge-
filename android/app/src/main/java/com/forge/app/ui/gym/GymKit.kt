@@ -432,7 +432,7 @@ object GymKit {
 
     fun mmss(seconds: Int): String = "${seconds / 60}:${String.format(Locale.US, "%02d", seconds % 60)}"
 
-    /** Tiny thumbnail of an exercise (start photo), or its muscles when there's no photo. */
+    /** Tiny thumbnail of an exercise: its 3D still, else its start photo, else its muscles. */
     fun thumb(c: Context, ex: GymCatalogue.Exercise?, name: String, sizeDp: Int = 44): View {
         val frame = FrameLayout(c).apply {
             background = GradientDrawable().apply { setColor(0xFF1E1E1E.toInt()); cornerRadius = Kit.dpf(c, 10f) }
@@ -446,7 +446,15 @@ object GymKit {
             crop = MuscleMapView.cropFor(ex?.group ?: "") ?: MuscleMapView.UPPER
         }
         frame.addView(map, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        if (ex != null && ex.hasPhotos) {
+        val in3d = com.forge.app.gym.Exercise3D.find(c, ex?.name ?: name)
+        if (in3d != null) {
+            val address = com.forge.app.gym.Exercise3D.still(in3d.exercise.id)
+            val img = android.widget.ImageView(c).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; contentDescription = null; tag = address }
+            frame.addView(img, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            com.forge.app.gym.ExercisePhotos.picture(c, address) { bmp ->
+                if (img.tag == address && bmp != null) img.setImageBitmap(bmp)
+            }
+        } else if (ex != null && ex.hasPhotos) {
             val img = android.widget.ImageView(c).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; contentDescription = null; tag = ex.imageId }
             frame.addView(img, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             com.forge.app.gym.ExercisePhotos.get(c, ex.imageId, 0) { bmp ->

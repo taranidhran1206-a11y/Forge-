@@ -65,7 +65,7 @@ object ExerciseUi {
      * The exercise in 3D (TalktoFit 3D Exercises): drag to turn, pinch to zoom, tap a muscle to see only that one,
      * and each common mistake next to the good form. The files come down the first time and stay on the phone.
      */
-    fun player3d(c: Context, scope: CoroutineScope, entry: Exercise3D.Entry): View {
+    fun player3d(c: Context, scope: CoroutineScope, entry: Exercise3D.Entry, controls: Boolean = true): View {
         val prefs = c.getSharedPreferences("forge_prefs", Context.MODE_PRIVATE)
         var sex = if (prefs.getString("ex3d_sex", "male") == "female") ExerciseSex.FEMALE else ExerciseSex.MALE
         var playing = true
@@ -92,12 +92,14 @@ object ExerciseUi {
         frame.addView(status, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         card.addView(frame, Kit.lp(h = Kit.dp(c, 340), bottom = Kit.dp(c, 10)))
 
-        val controls = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL }
+        val buttons = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL }
         val (muscleScroll, muscleRow) = Kit.chipRow(c)
         val mistakeBox = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
-        card.addView(controls, Kit.lp(bottom = Kit.dp(c, 10)))
-        card.addView(muscleScroll)
-        card.addView(mistakeBox)
+        if (controls) {
+            card.addView(buttons, Kit.lp(bottom = Kit.dp(c, 10)))
+            card.addView(muscleScroll)
+            card.addView(mistakeBox)
+        }
 
         fun load() {
             status.visibility = View.VISIBLE
@@ -117,13 +119,13 @@ object ExerciseUi {
 
         lateinit var render: () -> Unit
         render = {
-            controls.removeAllViews()
-            controls.addView(Kit.chip(c, if (playing) "Pause" else "Play", !playing) { playing = !playing; view.playing = playing; render() })
-            controls.addView(Kit.chip(c, "Slow", slow) { slow = !slow; view.speed = if (slow) 0.5f else 1f; render() })
-            controls.addView(Kit.chip(c, "Male", sex == ExerciseSex.MALE) {
+            buttons.removeAllViews()
+            buttons.addView(Kit.chip(c, if (playing) "Pause" else "Play", !playing) { playing = !playing; view.playing = playing; render() })
+            buttons.addView(Kit.chip(c, "Slow", slow) { slow = !slow; view.speed = if (slow) 0.5f else 1f; render() })
+            buttons.addView(Kit.chip(c, "Male", sex == ExerciseSex.MALE) {
                 if (sex != ExerciseSex.MALE) { sex = ExerciseSex.MALE; prefs.edit().putString("ex3d_sex", "male").apply(); load(); render() }
             })
-            controls.addView(Kit.chip(c, "Female", sex == ExerciseSex.FEMALE) {
+            buttons.addView(Kit.chip(c, "Female", sex == ExerciseSex.FEMALE) {
                 if (sex != ExerciseSex.FEMALE) { sex = ExerciseSex.FEMALE; prefs.edit().putString("ex3d_sex", "female").apply(); load(); render() }
             })
 
@@ -160,7 +162,8 @@ object ExerciseUi {
         view.onMuscle = { render() }
         render()
         load()
-        card.addView(Kit.sub(c, "3D: TalktoFit 3D Exercises (MIT). Drag to turn, pinch to zoom, tap a muscle.", Kit.FG2).apply {
+        card.addView(Kit.sub(c, if (controls) "3D: TalktoFit 3D Exercises (MIT). Drag to turn, pinch to zoom, tap a muscle."
+            else "Drag to turn, pinch to zoom. Summary has the muscles and the common mistakes.", Kit.FG2).apply {
             setPadding(0, Kit.dp(c, 4), 0, 0)
         })
         return card
@@ -349,7 +352,10 @@ object ExerciseUi {
         }
 
         fun howTo() {
-            if (ex.hasPhotos) body.addView(photoBox(c, ex))
+            // The 3D model shows the movement; the photos are for exercises without one
+            val in3d = if (Exercise3D.supported(c)) Exercise3D.find(c, ex.name) else null
+            if (in3d != null) body.addView(player3d(c, scope, in3d, controls = false))
+            else if (ex.hasPhotos) body.addView(photoBox(c, ex))
             if (ex.instructions.isNotEmpty()) {
                 val how = Kit.card(c, bottom = 18)
                 ex.instructions.forEachIndexed { i, step ->
