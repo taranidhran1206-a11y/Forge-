@@ -28,6 +28,8 @@ sleep 6; shot 00_explore_list
 tap id et_explore_search && adb shell input text "bench%spress"; sleep 8
 adb shell input keyevent KEYCODE_BACK; sleep 6
 shot 01_search_thumbs
+tap id et_explore_search; adb shell input keyevent KEYCODE_MOVE_END; for i in $(seq 1 20); do adb shell input keyevent KEYCODE_DEL; done
+adb shell input text "dumbbell%sincline%sbench%spress"; sleep 4
 tap text "Dumbbell Incline Bench Press"; sleep 3
 for i in $(seq 1 12); do sleep 5; has text "Loading the 3D model…" || break; done
 sleep 4; shot 02_summary_3d
