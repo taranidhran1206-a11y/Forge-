@@ -16,6 +16,7 @@ adb shell settings put global hide_error_dialogs 1 2>/dev/null
 sleep 45
 adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk | tail -1 | tee -a "$REPORT"
 adb logcat -c
+(adb logcat -v time > "$OUT/logcat.txt" 2>/dev/null &)
 adb shell am start -n $PKG/.SplashActivity >/dev/null; sleep 12
 for i in 1 2 3; do tap text "Wait" >/dev/null 2>&1 || break; sleep 2; done
 if has id btn_onboarding_next; then tap id btn_onboarding_next; tap id btn_onboarding_skip; sleep 5; fi
