@@ -152,8 +152,12 @@ function exploreTab(page) {
   grids.append(label("By equipment"));
   grids.append(h("div.grid3", D.EQUIPMENT.map((k) => tile(equipmentIcon(k.key), k.label, `${byKit[k.key] || 0} exercises`, () => pick(k.label, { equipment: k.key, browse: true })))));
   grids.append(linkCard("Physique check", "Progress photos and Hercules' read", async () => (await import("./physique.js")).openPhysique()));
-  grids.append(quiet("Exercises: Free Exercise DB (public domain) and ExerciseDB (MIT)", async () => {
-    const text = await fetch("web/data/exercises-licence.txt").then((r) => r.text()).catch(() => "Licence text missing");
+  grids.append(quiet("Exercises: Free Exercise DB, ExerciseDB and TalktoFit 3D Exercises", async () => {
+    const read = (f) => fetch(`web/data/${f}`).then((r) => r.text()).catch(() => "Licence text missing");
+    const text = (await read("exercises-licence.txt")) +
+      "\n\n──────────\n\n3D exercises: TalktoFit 3D Exercises (github.com/cihataykas/talktofit-3d-exercises), data at commit f28f0b3, used unchanged. " +
+      "The TalktoFit name and logo aren't part of its license. Its web player is bundled with three.js (MIT).\n\n" + (await read("talktofit-3d-exercises-licence.txt")) +
+      "\n\n──────────\n\nGym machines and benches in the 3D exercises: gym3d (github.com/devteamdrew/gym3d)\n\n" + (await read("gym3d-licence.txt"));
     dialog({ title: "Exercise list", content: h("div.sub", { style: { whiteSpace: "pre-wrap" } }, text), cancel: "Close" });
   }, { style: { fontSize: "var(--t-small)" } }));
   search.addEventListener("input", () => {

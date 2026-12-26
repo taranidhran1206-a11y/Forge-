@@ -71,6 +71,63 @@ function photoBox(ex) {
   return wrap;
 }
 
+/**
+ * The exercise in 3D (TalktoFit 3D Exercises): drag to turn, scroll or pinch to zoom, click a muscle to see only
+ * that one, and each common mistake next to the good form. The player (three.js) loads only when it's needed.
+ */
+function player3d(entry) {
+  let sex = localStorage.getItem("ex3d_sex") === "female" ? "female" : "male";
+  let playing = true, slow = false, mistake = null, wrong = true, muscle = 0, player = null;
+  const canvas = h("canvas", { style: { width: "100%", height: "100%", display: "block", touchAction: "none" }, "aria-label": `${entry.name} in 3D` });
+  const status = h("div.sub.center", { style: { position: "absolute", inset: "0", display: "flex", alignItems: "center", justifyContent: "center", background: "#000" } }, "Loading the 3D model…");
+  const stage = h("div", { style: { position: "relative", height: "340px", background: "#000", borderRadius: "14px", overflow: "hidden", marginBottom: "10px" } }, canvas, status);
+  const controls = h("div"), muscles = h("div"), mistakes = h("div");
+  const el = card(stage, controls, muscles, mistakes, h("div.sub", { style: { paddingTop: "4px", color: C.FG2 } }, "3D: TalktoFit 3D Exercises (MIT). Drag to turn, scroll to zoom, tap a muscle."));
+  const shares = entry.muscles.map((m) => 0.8 * m.share);
+  async function load() {
+    status.hidden = false;
+    status.textContent = "Loading the 3D model…";
+    status.onclick = null;
+    try {
+      if (!player) {
+        const { ExercisePlayer } = await import("../vendor/exercise3d.js");
+        player = new ExercisePlayer(canvas, { data: D.DATA_3D, accent: 0xe53935, background: 0x000000, onMuscle: (m) => { muscle = m; render(); } });
+        // Stop drawing once the sheet is gone
+        const t = setInterval(() => { if (!document.body.contains(canvas)) { clearInterval(t); player.dispose(); } }, 2000);
+      }
+      await player.load(entry.id, sex, shares);
+      player.speed = slow ? 0.5 : 1;
+      if (!playing) player.pause?.();
+      if (mistake) player.compare(mistake, wrong);
+      status.hidden = true;
+    } catch (e) {
+      status.textContent = "The 3D model needs a connection the first time · tap to try again";
+      status.onclick = load;
+    }
+  }
+  function render() {
+    controls.replaceChildren(chips([
+      chip(playing ? "Pause" : "Play", !playing, () => { playing = !playing; if (player) playing ? player.play?.() : player.pause?.(); render(); }),
+      chip("Slow", slow, () => { slow = !slow; if (player) player.speed = slow ? 0.5 : 1; render(); }),
+      chip("Male", sex === "male", () => { if (sex !== "male") { sex = "male"; localStorage.setItem("ex3d_sex", sex); load(); render(); } }),
+      chip("Female", sex === "female", () => { if (sex !== "female") { sex = "female"; localStorage.setItem("ex3d_sex", sex); load(); render(); } }),
+    ]));
+    muscles.replaceChildren(chips([chip("All muscles", muscle === 0, () => { muscle = 0; player?.select(0); render(); }),
+      ...entry.muscles.map((m, i) => chip(m.name, muscle === i + 1, () => { muscle = muscle === i + 1 ? 0 : i + 1; player?.select(muscle); render(); }))]));
+    mistakes.replaceChildren();
+    if (entry.mistakes.length) {
+      mistakes.append(h("div.sub", { style: { padding: "8px 0 6px", color: C.FG2 } }, "Common mistakes"));
+      mistakes.append(chips([chip("Whole body", !mistake, () => { mistake = null; player?.compare(null); render(); }),
+        ...entry.mistakes.map((m) => chip(m.label, mistake?.id === m.id, () => { mistake = m; wrong = true; player?.compare(m, true); render(); }))]));
+      if (mistake) mistakes.append(chips([chip("Wrong form", wrong, () => { wrong = true; player?.compare(mistake, true); render(); }),
+        chip("Good form", !wrong, () => { wrong = false; player?.compare(mistake, false); render(); })]));
+    }
+  }
+  render();
+  load();
+  return el;
+}
+
 // ── the exercise page ──
 
 export function showExercise(name, { swapLabel, onSwap } = {}) {
@@ -91,6 +148,8 @@ export function showExercise(name, { swapLabel, onSwap } = {}) {
   };
 
   function summary(history, notes) {
+    const in3d = D.find3d(ex.name);
+    if (in3d) box.append(player3d(in3d));
     box.append(musclesCard(ex));
     const facts = card();
     [["Equipment", cap(ex.equipment)], ["Type", cap(ex.mechanic)], ["Level", cap(ex.level)]].forEach(([k, v]) => v && facts.append(twoColumn(k, v)));
@@ -154,7 +213,14 @@ export function showExercise(name, { swapLabel, onSwap } = {}) {
     if (ex.imageId) box.append(photoBox(ex));
     if (ex.instructions.length) {
       box.append(card(ex.instructions.map((step, i) => h("div.hrow", { style: { alignItems: "flex-start", padding: "5px 0" } }, h("span.mono", { style: { color: C.RED_TEXT, minWidth: "22px" } }, String(i + 1)), h("div.grow.body", step)))));
-    } else if (!ex.imageId) box.append(card(sub("No how-to for this one yet. The muscles it works are on the Summary tab.")));
+    }
+    const watch = D.find3d(ex.name)?.mistakes || [];
+    if (watch.length) {
+      box.append(card(h("div.sub", { style: { paddingBottom: "4px", color: C.FG2 } }, "Watch out for"),
+        watch.map((m) => h("div.hrow", { style: { alignItems: "flex-start", padding: "5px 0" } }, h("span.mono", { style: { color: C.AMBER || "#FFB300", minWidth: "22px" } }, "!"), h("div.grow.body", m.label))),
+        h("div.sub", { style: { paddingTop: "6px", color: C.FG2 } }, "The 3D model on Summary shows each one next to the good form.")));
+    }
+    if (!ex.instructions.length && !ex.imageId && !watch.length) box.append(card(sub("No how-to for this one yet. The muscles it works are on the Summary tab.")));
     const vars = D.variations(ex);
     if (vars.length) {
       box.append(label("Variations"));

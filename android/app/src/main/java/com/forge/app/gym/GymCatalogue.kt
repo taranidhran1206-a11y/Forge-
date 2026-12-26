@@ -60,9 +60,12 @@ object GymCatalogue {
         } catch (_: Exception) {
             emptyList()
         }
-        byName = list.associateBy { it.name.lowercase() }
-        cache = list
-        return list
+        // The 3D library's exercises that the list above doesn't have (see Exercise3D)
+        val known = list.mapTo(HashSet()) { it.name.lowercase() }
+        val all = list + try { Exercise3D.extraExercises(context, known) } catch (_: Exception) { emptyList() }
+        byName = all.associateBy { it.name.lowercase() }
+        cache = all
+        return all
     }
 
     private fun strings(a: JSONArray?): List<String> =
@@ -88,7 +91,7 @@ object GymCatalogue {
             }
             .sortedWith(compareBy<Exercise>(
                 { rank(it.name.lowercase(), phrase, words) },
-                { if (it.hasPhotos) 0 else 1 },
+                { if (it.hasPhotos || Exercise3D.has(context, it.name)) 0 else 1 },
                 { it.name.length }
             ))
             .take(limit)
@@ -115,7 +118,7 @@ object GymCatalogue {
             .sortedWith(compareBy<Exercise>(
                 { if (main != null && it.primary.firstOrNull() == main) 0 else 1 },
                 { if (it.equipment == of.equipment) 0 else 1 },
-                { if (it.hasPhotos) 0 else 1 },
+                { if (it.hasPhotos || Exercise3D.has(context, it.name)) 0 else 1 },
                 { it.name.length }
             ))
             .take(limit)

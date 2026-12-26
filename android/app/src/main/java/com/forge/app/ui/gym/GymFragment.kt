@@ -419,8 +419,12 @@ class GymFragment : Fragment() {
         })
     }
 
-    private fun credit(c: Context) = Kit.quiet(c, "Exercises: Free Exercise DB (public domain) and ExerciseDB (MIT)") {
-        val text = try { c.assets.open("licenses/exercises.txt").bufferedReader().use { it.readText() } } catch (_: Exception) { "Licence text missing" }
+    private fun credit(c: Context) = Kit.quiet(c, "Exercises: Free Exercise DB, ExerciseDB and TalktoFit 3D Exercises") {
+        fun read(f: String) = try { c.assets.open("licenses/$f").bufferedReader().use { it.readText() } } catch (_: Exception) { "Licence text missing" }
+        val text = read("exercises.txt") +
+            "\n\n──────────\n\n3D exercises: TalktoFit 3D Exercises (github.com/cihataykas/talktofit-3d-exercises), " +
+            "data at commit f28f0b3, used unchanged. The TalktoFit name and logo aren't part of its license.\n\n" + read("talktofit-3d-exercises.txt") +
+            "\n\n──────────\n\nGym machines and benches in the 3D exercises: gym3d (github.com/devteamdrew/gym3d)\n\n" + read("gym3d.txt")
         AlertDialog.Builder(c, R.style.ForgeDialogTheme).setTitle("Exercise list").setMessage(text).setPositiveButton("Close", null).show()
     }.apply { id = R.id.tv_gym_credit; setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.t_small)) }
 
