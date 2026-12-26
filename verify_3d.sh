@@ -16,7 +16,9 @@ adb logcat -c
 adb shell am start -n $PKG/.SplashActivity >/dev/null; sleep 12
 for i in 1 2 3; do tap text "Wait" >/dev/null 2>&1 || break; sleep 2; done
 if has id btn_onboarding_next; then tap id btn_onboarding_next; tap id btn_onboarding_skip; sleep 5; fi
-tap id nav_gym; sleep 2
+# Gym opens from its tile on Today
+for i in 1 2 3 4 5 6; do has id card_gym_link && break; adb shell input swipe 540 1800 540 700 300; sleep 1; done
+tap id card_gym_link; sleep 3
 tap id tab_gym_explore; sleep 2
 tap id et_explore_search && adb shell input text "dumbbell%sincline%sbench%spress"; sleep 3
 shot 01_search
