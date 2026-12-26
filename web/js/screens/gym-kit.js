@@ -12,9 +12,9 @@ export function thumb(ex, size = 44) {
   const in3d = ex && D.find3d(ex.name);
   const src = in3d ? D.still3d(in3d.id) : ex?.imageId ? D.photoUrl(ex.imageId, 0) : "";
   if (src) {
-    const img = h("img", { alt: "", loading: "lazy", decoding: "async", src });
-    img.hidden = true;
-    img.onload = () => (img.hidden = false);
+    // Hidden by opacity, not display: a lazy image that isn't laid out never loads
+    const img = h("img", { alt: "", loading: "lazy", decoding: "async", src, style: { opacity: "0", ...(in3d ? { background: "#1E1E1E" } : {}) } });
+    img.onload = () => (img.style.opacity = "1");
     el.append(img);
   }
   return el;
